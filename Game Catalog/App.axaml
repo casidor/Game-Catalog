@@ -20,8 +20,8 @@
             <SolidColorBrush x:Key="DataGridCellFocusVisualPrimaryBrush" Color="Transparent"/>
             <SolidColorBrush x:Key="DataGridCellFocusVisualSecondaryBrush" Color="Transparent"/>
             <!-- Custom title bar: the page content starts at the top edge of the window.
-                 CaptionButtonsInset keeps page top bars clear of the system window buttons,
-                 FilterPanelMargin puts the filter card below the title bar strip, off the window edges -->
+            CaptionButtonsInset keeps page top bars clear of the system window buttons,
+            FilterPanelMargin puts the filter card below the title bar strip, off the window edges -->
             <Thickness x:Key="CaptionButtonsInset">0,0,140,0</Thickness>
             <Thickness x:Key="FilterPanelMargin">0,56,8,8</Thickness>
             <ResourceDictionary.ThemeDictionaries>
@@ -119,7 +119,7 @@
         </Style>
 
         <!-- Tables sorted by the database (class "dbSort"): the built-in sort glyph is hidden,
-             DataGridSortHeaders draws its own arrow inside the header content -->
+        DataGridSortHeaders draws its own arrow inside the header content -->
         <Style Selector="DataGrid.dbSort DataGridColumnHeader:not(:sortascending):not(:sortdescending) /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Grid.ColumnSpan" Value="2"/>
         </Style>
@@ -150,6 +150,24 @@
         <Style Selector="DataGrid.searchable DataGridRow">
             <Setter Property="Background"
                     Value="{ReflectionBinding IsMatch, Converter={x:Static conv:SearchMatchBrushConverter.Instance}}"/>
+        </Style>
+
+        <!-- Error state of a text field -->
+        <Style Selector="TextBox.error /template/ Border#PART_BorderElement">
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemControlErrorTextForegroundBrush}"/>
+        </Style>
+        <Style Selector="TextBox.error:pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemControlErrorTextForegroundBrush}"/>
+        </Style>
+        <Style Selector="TextBox.error:focus /template/ Border#PART_BorderElement">
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemControlErrorTextForegroundBrush}"/>
+        </Style>
+
+        <!-- Error line under a field or a pair of fields -->
+        <Style Selector="TextBlock.fieldError">
+            <Setter Property="Foreground" Value="{DynamicResource SystemControlErrorTextForegroundBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
     </Application.Styles>
 </Application>
