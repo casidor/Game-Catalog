@@ -159,16 +159,21 @@
 								<TextBlock Text="Рік заснування" FontSize="15" FontWeight="SemiBold"/>
 								<Grid ColumnDefinitions="Auto,8,*,16,Auto,8,*">
 									<TextBlock Grid.Column="0" Text="від" VerticalAlignment="Center"/>
-									<v:SpinBoundedNumericUpDown Grid.Column="2" FormatString="0" Minimum="{x:Static val:YearLimits.FoundationYearMinimum}" Maximum="{x:Static val:YearLimits.FoundationYearMaximum}"
-															SpinMinimum="{x:Static val:YearLimits.FoundationYearMinimum}" SpinMaximum="{x:Static val:YearLimits.FoundationYearMaximum}"
-															SpinStart="{x:Static val:YearLimits.CurrentYear}" ShowButtonSpinner="False"
-															Value="{Binding DraftYearFrom, Converter={x:Static conv:DecimalToNullableIntConverter.Instance}}"/>
+									<TextBox Grid.Column="2" MaxLength="4"
+											 Text="{Binding YearRange.From.Text}"
+											 Classes.error="{Binding YearRange.IsFromMarked}"
+											 v:NumericInput.Mode="Integer"
+											 v:NumericInput.LeaveCommand="{Binding YearRange.From.LeaveCommand}"/>
 									<TextBlock Grid.Column="4" Text="до" VerticalAlignment="Center"/>
-									<v:SpinBoundedNumericUpDown Grid.Column="6" FormatString="0" Minimum="{x:Static val:YearLimits.FoundationYearMinimum}" Maximum="{x:Static val:YearLimits.FoundationYearMaximum}"
-															SpinMinimum="{x:Static val:YearLimits.FoundationYearMinimum}" SpinMaximum="{x:Static val:YearLimits.FoundationYearMaximum}"
-															SpinStart="{x:Static val:YearLimits.CurrentYear}" ShowButtonSpinner="False"
-															Value="{Binding DraftYearTo, Converter={x:Static conv:DecimalToNullableIntConverter.Instance}}"/>
+									<TextBox Grid.Column="6" MaxLength="4"
+											 Text="{Binding YearRange.To.Text}"
+											 Classes.error="{Binding YearRange.IsToMarked}"
+											 v:NumericInput.Mode="Integer"
+											 v:NumericInput.LeaveCommand="{Binding YearRange.To.LeaveCommand}"/>
 								</Grid>
+								<TextBlock Classes="fieldError"
+										   Text="{Binding YearRange.VisibleError}"
+										   IsVisible="{Binding YearRange.HasVisibleError}"/>
 							</StackPanel>
 
 						</StackPanel>

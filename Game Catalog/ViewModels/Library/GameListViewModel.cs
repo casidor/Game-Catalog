@@ -93,14 +93,14 @@ namespace Game_Catalog.ViewModels
         public GameRow? StackMiddle => SelectedRows.Count > 1 ? SelectedRows[1] : null;
         public GameRow? StackBack => SelectedRows.Count > 2 ? SelectedRows[2] : null;
 
-        [ObservableProperty] private int? _draftYearFrom;
-        [ObservableProperty] private int? _draftYearTo;
-        [ObservableProperty] private int? _draftRatingFrom;
-        [ObservableProperty] private int? _draftRatingTo;
-        [ObservableProperty] private double? _draftSizeFrom;
-        [ObservableProperty] private double? _draftSizeTo;
-        [ObservableProperty] private double? _draftHoursFrom;
-        [ObservableProperty] private double? _draftHoursTo;
+        // Range fields of the filter panel. Size and play time are computed, so they have no upper bound.
+        public NumericRange YearRange { get; } =
+            new(isInteger: true, YearLimits.MinReleaseYear, YearLimits.MaxYear(YearLimits.ReleaseYearsAhead), "Рік");
+        public NumericRange RatingRange { get; } = new(isInteger: true, 1, 10, "Оцінка");
+        public NumericRange SizeRange { get; } = new(isInteger: false, 0, null);
+        public NumericRange HoursRange { get; } = new(isInteger: false, 0, null);
+
+        private IEnumerable<NumericRange> Ranges => [YearRange, RatingRange, SizeRange, HoursRange];
 
         /// <summary> Icon of the view mode button: the mode shown right now. </summary>
         public string ViewModeIcon => IsGridView ? "▦" : "☰";
@@ -321,14 +321,10 @@ namespace Game_Catalog.ViewModels
             foreach (var o in DeveloperOptions) o.IsChecked = _applied.DeveloperIds.Contains(o.Id);
             foreach (var o in StatusOptions) o.IsChecked = _applied.Statuses.Contains((GameStatus)o.Id);
 
-            DraftYearFrom = _applied.YearFrom;
-            DraftYearTo = _applied.YearTo;
-            DraftRatingFrom = _applied.RatingFrom;
-            DraftRatingTo = _applied.RatingTo;
-            DraftSizeFrom = _applied.SizeFrom;
-            DraftSizeTo = _applied.SizeTo;
-            DraftHoursFrom = _applied.HoursFrom;
-            DraftHoursTo = _applied.HoursTo;
+            YearRange.SetValues(_applied.YearFrom, _applied.YearTo);
+            RatingRange.SetValues(_applied.RatingFrom, _applied.RatingTo);
+            SizeRange.SetValues(_applied.SizeFrom, _applied.SizeTo);
+            HoursRange.SetValues(_applied.HoursFrom, _applied.HoursTo);
         }
 
         /// <summary> Selects the sort field. </summary>
@@ -363,10 +359,15 @@ namespace Game_Catalog.ViewModels
             IsFilterPanelOpen = true;
         }
 
-        /// <summary> Applies the panel values, closes the panel and reloads the list. </summary>
+        /// <summary> Applies the panel values, closes the panel and reloads the list. With an invalid range the panel stays open and shows the errors. </summary>
         [RelayCommand]
         private void ApplyFilters()
         {
+            foreach (var range in Ranges)
+                range.ShowErrors();
+            if (!Ranges.All(r => r.IsValid))
+                return;
+
             _applied = new GameFilter
             {
                 GenreIds = GenreOptions.Where(o => o.IsChecked).Select(o => o.Id).ToList(),
@@ -374,14 +375,14 @@ namespace Game_Catalog.ViewModels
                 TagIds = TagOptions.Where(o => o.IsChecked).Select(o => o.Id).ToList(),
                 DeveloperIds = DeveloperOptions.Where(o => o.IsChecked).Select(o => o.Id).ToList(),
                 Statuses = StatusOptions.Where(o => o.IsChecked).Select(o => (GameStatus)o.Id).ToList(),
-                YearFrom = DraftYearFrom,
-                YearTo = DraftYearTo,
-                RatingFrom = DraftRatingFrom,
-                RatingTo = DraftRatingTo,
-                SizeFrom = DraftSizeFrom,
-                SizeTo = DraftSizeTo,
-                HoursFrom = DraftHoursFrom,
-                HoursTo = DraftHoursTo
+                YearFrom = YearRange.From.IntValue,
+                YearTo = YearRange.To.IntValue,
+                RatingFrom = RatingRange.From.IntValue,
+                RatingTo = RatingRange.To.IntValue,
+                SizeFrom = SizeRange.From.Value,
+                SizeTo = SizeRange.To.Value,
+                HoursFrom = HoursRange.From.Value,
+                HoursTo = HoursRange.To.Value
             };
             IsFilterPanelOpen = false;
             Reload();
@@ -401,10 +402,8 @@ namespace Game_Catalog.ViewModels
             foreach (var o in DeveloperOptions) o.IsChecked = false;
             foreach (var o in StatusOptions) o.IsChecked = false;
 
-            DraftYearFrom = DraftYearTo = null;
-            DraftRatingFrom = DraftRatingTo = null;
-            DraftSizeFrom = DraftSizeTo = null;
-            DraftHoursFrom = DraftHoursTo = null;
+            foreach (var range in Ranges)
+                range.Clear();
         }
 
         /// <summary> Removes the applied filter and resets the panel. </summary>

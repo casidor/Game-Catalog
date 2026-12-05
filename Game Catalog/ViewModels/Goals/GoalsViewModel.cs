@@ -41,11 +41,8 @@ namespace Game_Catalog.ViewModels
             new("Невиконана", (int)GoalStatus.Overdue)
         };
 
-        /// <summary> Draft first day of the due date range, edited in the panel. </summary>
-        [ObservableProperty] private DateTime? _draftDueFrom;
-
-        /// <summary> Draft last day of the due date range, edited in the panel. </summary>
-        [ObservableProperty] private DateTime? _draftDueTo;
+        /// <summary> Due date range of the filter panel. </summary>
+        public DateRange DueRange { get; } = new();
 
         /// <summary> Indicates whether the filter panel is open. </summary>
         [ObservableProperty] private bool _isFilterPanelOpen;
@@ -126,8 +123,8 @@ namespace Game_Catalog.ViewModels
                 option.IsChecked = _applied.Priorities.Contains(option.Id);
             foreach (var option in StatusOptions)
                 option.IsChecked = _applied.Statuses.Contains((GoalStatus)option.Id);
-            DraftDueFrom = _applied.DueFrom;
-            DraftDueTo = _applied.DueTo;
+            DueRange.From = _applied.DueFrom;
+            DueRange.To = _applied.DueTo;
         }
 
         /// <summary> Opens the filter panel showing the currently applied values. </summary>
@@ -142,13 +139,16 @@ namespace Game_Catalog.ViewModels
         [RelayCommand]
         private void ApplyFilters()
         {
+            if (!DueRange.IsValid)
+                return;
+
             _applied = new GoalFilter
             {
                 GameIds = Games.CheckedOptions.Select(o => o.Id).ToList(),
                 Priorities = PriorityOptions.Where(o => o.IsChecked).Select(o => o.Id).ToList(),
                 Statuses = StatusOptions.Where(o => o.IsChecked).Select(o => (GoalStatus)o.Id).ToList(),
-                DueFrom = DraftDueFrom,
-                DueTo = DraftDueTo
+                DueFrom = DueRange.From,
+                DueTo = DueRange.To
             };
             IsFilterPanelOpen = false;
             Reload();
@@ -167,8 +167,7 @@ namespace Game_Catalog.ViewModels
                 option.IsChecked = false;
             foreach (var option in StatusOptions)
                 option.IsChecked = false;
-            DraftDueFrom = null;
-            DraftDueTo = null;
+            DueRange.Clear();
         }
 
         /// <summary> Removes the applied filter and resets the panel. </summary>

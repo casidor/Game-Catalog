@@ -33,17 +33,11 @@ namespace Game_Catalog.ViewModels
         /// <summary> Draft entry method, edited in the panel. </summary>
         [ObservableProperty] private MethodOption _draftMethod;
 
-        /// <summary> Draft first day of the start date range, edited in the panel. </summary>
-        [ObservableProperty] private DateTime? _draftDateFrom;
+        /// <summary> Start date range of the filter panel. </summary>
+        public DateRange DateRange { get; } = new();
 
-        /// <summary> Draft last day of the start date range, edited in the panel. </summary>
-        [ObservableProperty] private DateTime? _draftDateTo;
-
-        /// <summary> Draft lower bound of the duration in hours, edited in the panel. </summary>
-        [ObservableProperty] private double? _draftHoursFrom;
-
-        /// <summary> Draft upper bound of the duration in hours, edited in the panel. </summary>
-        [ObservableProperty] private double? _draftHoursTo;
+        /// <summary> Duration range of the filter panel, in hours: a session lasts at most 7 days. </summary>
+        public NumericRange HoursRange { get; } = new(isInteger: false, 0, 168);
 
         /// <summary> Indicates whether the filter panel is open. </summary>
         [ObservableProperty] private bool _isFilterPanelOpen;
@@ -123,10 +117,9 @@ namespace Game_Catalog.ViewModels
         {
             Games.SetChecked(_applied.GameIds);
             DraftMethod = MethodOptions.First(o => o.Value == _applied.Method);
-            DraftDateFrom = _applied.DateFrom;
-            DraftDateTo = _applied.DateTo;
-            DraftHoursFrom = _applied.DurationFrom?.TotalHours;
-            DraftHoursTo = _applied.DurationTo?.TotalHours;
+            DateRange.From = _applied.DateFrom;
+            DateRange.To = _applied.DateTo;
+            HoursRange.SetValues(_applied.DurationFrom?.TotalHours, _applied.DurationTo?.TotalHours);
         }
 
         /// <summary> Opens the filter panel showing the currently applied values. </summary>
@@ -141,14 +134,18 @@ namespace Game_Catalog.ViewModels
         [RelayCommand]
         private void ApplyFilters()
         {
+            HoursRange.ShowErrors();
+            if (!DateRange.IsValid || !HoursRange.IsValid)
+                return;
+
             _applied = new SessionFilter
             {
                 GameIds = Games.CheckedOptions.Select(o => o.Id).ToList(),
                 Method = DraftMethod.Value,
-                DateFrom = DraftDateFrom,
-                DateTo = DraftDateTo,
-                DurationFrom = DraftHoursFrom is { } fromHours ? TimeSpan.FromHours(fromHours) : null,
-                DurationTo = DraftHoursTo is { } toHours ? TimeSpan.FromHours(toHours) : null
+                DateFrom = DateRange.From,
+                DateTo = DateRange.To,
+                DurationFrom = HoursRange.From.Value is { } fromHours ? TimeSpan.FromHours(fromHours) : null,
+                DurationTo = HoursRange.To.Value is { } toHours ? TimeSpan.FromHours(toHours) : null
             };
             IsFilterPanelOpen = false;
             Reload();
@@ -164,10 +161,8 @@ namespace Game_Catalog.ViewModels
         {
             Games.SetChecked(Array.Empty<int>());
             DraftMethod = MethodOptions[0];
-            DraftDateFrom = null;
-            DraftDateTo = null;
-            DraftHoursFrom = null;
-            DraftHoursTo = null;
+            DateRange.Clear();
+            HoursRange.Clear();
         }
 
         /// <summary> Removes the applied filter and resets the panel. </summary>

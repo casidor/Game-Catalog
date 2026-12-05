@@ -49,11 +49,9 @@ namespace Game_Catalog.ViewModels
         /// <summary> True for descending order. </summary>
         [ObservableProperty] private bool _sortDescending;
 
-        /// <summary> Draft lower bound of the foundation year, edited in the panel. </summary>
-        [ObservableProperty] private int? _draftYearFrom;
-
-        /// <summary> Draft upper bound of the foundation year, edited in the panel. </summary>
-        [ObservableProperty] private int? _draftYearTo;
+        /// <summary> Foundation year range of the filter panel. </summary>
+        public NumericRange YearRange { get; } =
+            new(isInteger: true, YearLimits.MinFoundationYear, YearLimits.MaxYear(), "Рік");
 
         /// <summary> Indicates whether the filter panel is open. </summary>
         [ObservableProperty] private bool _isFilterPanelOpen;
@@ -207,8 +205,7 @@ namespace Game_Catalog.ViewModels
                 option.IsChecked = _applied.Countries.Contains(option.Name);
             foreach (var option in GenreOptions)
                 option.IsChecked = _applied.GenreIds.Contains(option.Id);
-            DraftYearFrom = _applied.YearFrom;
-            DraftYearTo = _applied.YearTo;
+            YearRange.SetValues(_applied.YearFrom, _applied.YearTo);
         }
 
         /// <summary> Opens the filter panel showing the currently applied values. </summary>
@@ -223,12 +220,16 @@ namespace Game_Catalog.ViewModels
         [RelayCommand]
         private void ApplyFilters()
         {
+            YearRange.ShowErrors();
+            if (!YearRange.IsValid)
+                return;
+
             _applied = new StudioFilter
             {
                 Countries = CountryOptions.Where(o => o.IsChecked).Select(o => o.Name).ToList(),
                 GenreIds = GenreOptions.Where(o => o.IsChecked).Select(o => o.Id).ToList(),
-                YearFrom = DraftYearFrom,
-                YearTo = DraftYearTo
+                YearFrom = YearRange.From.IntValue,
+                YearTo = YearRange.To.IntValue
             };
             IsFilterPanelOpen = false;
             Reload();
@@ -246,8 +247,7 @@ namespace Game_Catalog.ViewModels
                 option.IsChecked = false;
             foreach (var option in GenreOptions)
                 option.IsChecked = false;
-            DraftYearFrom = null;
-            DraftYearTo = null;
+            YearRange.Clear();
         }
 
         /// <summary> Removes the applied filter and resets the panel. </summary>

@@ -71,13 +71,16 @@ namespace Game_Catalog.ViewModels
             To.ShowErrors();
         }
 
-        /// <summary> Empties both fields and hides the errors. </summary>
-        public void Clear()
+        /// <summary> Puts values into both fields, e.g. the applied filter, and hides the errors. </summary>
+        public void SetValues(double? from, double? to)
         {
-            From.Clear();
-            To.Clear();
+            From.SetValue(from);
+            To.SetValue(to);
             VisibleRangeError = null;
         }
+
+        /// <summary> Empties both fields and hides the errors. </summary>
+        public void Clear() => SetValues(null, null);
 
         // A shown range error follows the edits; a new one waits until the user leaves a field
         private void OnFieldEdited(object? sender, EventArgs e)

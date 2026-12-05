@@ -576,16 +576,21 @@
 								<TextBlock Text="Рік випуску" FontSize="15" FontWeight="SemiBold"/>
 								<Grid ColumnDefinitions="Auto,8,*,16,Auto,8,*">
 									<TextBlock Grid.Column="0" Text="від" VerticalAlignment="Center"/>
-									<v:SpinBoundedNumericUpDown Grid.Column="2" FormatString="0" Minimum="{x:Static val:YearLimits.ReleaseYearMinimum}" Maximum="{x:Static val:YearLimits.ReleaseYearMaximum}"
-															SpinMinimum="{x:Static val:YearLimits.ReleaseYearMinimum}" SpinMaximum="{x:Static val:YearLimits.ReleaseYearMaximum}"
-															SpinStart="{x:Static val:YearLimits.CurrentYear}" ShowButtonSpinner="False"
-															Value="{Binding DraftYearFrom, Converter={x:Static conv:DecimalToNullableIntConverter.Instance}}"/>
+									<TextBox Grid.Column="2" MaxLength="4"
+											 Text="{Binding YearRange.From.Text}"
+											 Classes.error="{Binding YearRange.IsFromMarked}"
+											 v:NumericInput.Mode="Integer"
+											 v:NumericInput.LeaveCommand="{Binding YearRange.From.LeaveCommand}"/>
 									<TextBlock Grid.Column="4" Text="до" VerticalAlignment="Center"/>
-									<v:SpinBoundedNumericUpDown Grid.Column="6" FormatString="0" Minimum="{x:Static val:YearLimits.ReleaseYearMinimum}" Maximum="{x:Static val:YearLimits.ReleaseYearMaximum}"
-															SpinMinimum="{x:Static val:YearLimits.ReleaseYearMinimum}" SpinMaximum="{x:Static val:YearLimits.ReleaseYearMaximum}"
-															SpinStart="{x:Static val:YearLimits.CurrentYear}" ShowButtonSpinner="False"
-															Value="{Binding DraftYearTo, Converter={x:Static conv:DecimalToNullableIntConverter.Instance}}"/>
+									<TextBox Grid.Column="6" MaxLength="4"
+											 Text="{Binding YearRange.To.Text}"
+											 Classes.error="{Binding YearRange.IsToMarked}"
+											 v:NumericInput.Mode="Integer"
+											 v:NumericInput.LeaveCommand="{Binding YearRange.To.LeaveCommand}"/>
 								</Grid>
+								<TextBlock Classes="fieldError"
+										   Text="{Binding YearRange.VisibleError}"
+										   IsVisible="{Binding YearRange.HasVisibleError}"/>
 							</StackPanel>
 							<Border Height="1" Background="{DynamicResource SidebarBorder}"/>
 
@@ -593,12 +598,21 @@
 								<TextBlock Text="Особиста оцінка" FontSize="15" FontWeight="SemiBold"/>
 								<Grid ColumnDefinitions="Auto,8,*,16,Auto,8,*">
 									<TextBlock Grid.Column="0" Text="від" VerticalAlignment="Center"/>
-									<v:SpinBoundedNumericUpDown Grid.Column="2" FormatString="0" Minimum="1" Maximum="10" SpinMinimum="1" SpinMaximum="10"
-															Value="{Binding DraftRatingFrom, Converter={x:Static conv:DecimalToNullableIntConverter.Instance}}"/>
+									<TextBox Grid.Column="2" MaxLength="2"
+											 Text="{Binding RatingRange.From.Text}"
+											 Classes.error="{Binding RatingRange.IsFromMarked}"
+											 v:NumericInput.Mode="Integer"
+											 v:NumericInput.LeaveCommand="{Binding RatingRange.From.LeaveCommand}"/>
 									<TextBlock Grid.Column="4" Text="до" VerticalAlignment="Center"/>
-									<v:SpinBoundedNumericUpDown Grid.Column="6" FormatString="0" Minimum="1" Maximum="10" SpinMinimum="1" SpinMaximum="10"
-															Value="{Binding DraftRatingTo, Converter={x:Static conv:DecimalToNullableIntConverter.Instance}}"/>
+									<TextBox Grid.Column="6" MaxLength="2"
+											 Text="{Binding RatingRange.To.Text}"
+											 Classes.error="{Binding RatingRange.IsToMarked}"
+											 v:NumericInput.Mode="Integer"
+											 v:NumericInput.LeaveCommand="{Binding RatingRange.To.LeaveCommand}"/>
 								</Grid>
+								<TextBlock Classes="fieldError"
+										   Text="{Binding RatingRange.VisibleError}"
+										   IsVisible="{Binding RatingRange.HasVisibleError}"/>
 							</StackPanel>
 							<Border Height="1" Background="{DynamicResource SidebarBorder}"/>
 
@@ -606,14 +620,21 @@
 								<TextBlock Text="Розмір на диску (ГБ)" FontSize="15" FontWeight="SemiBold"/>
 								<Grid ColumnDefinitions="Auto,8,*,16,Auto,8,*">
 									<TextBlock Grid.Column="0" Text="від" VerticalAlignment="Center"/>
-									<v:SpinBoundedNumericUpDown Grid.Column="2" FormatString="0.##" Minimum="0" Maximum="10000" Increment="0.5"
-															SpinMinimum="0" SpinMaximum="10000" AllowsFraction="True" ShowButtonSpinner="False"
-															Value="{Binding DraftSizeFrom, Converter={x:Static conv:DecimalToNullableDoubleConverter.Instance}}"/>
+									<TextBox Grid.Column="2" MaxLength="7"
+											 Text="{Binding SizeRange.From.Text}"
+											 Classes.error="{Binding SizeRange.IsFromMarked}"
+											 v:NumericInput.Mode="Decimal"
+											 v:NumericInput.LeaveCommand="{Binding SizeRange.From.LeaveCommand}"/>
 									<TextBlock Grid.Column="4" Text="до" VerticalAlignment="Center"/>
-									<v:SpinBoundedNumericUpDown Grid.Column="6" FormatString="0.##" Minimum="0" Maximum="10000" Increment="0.5"
-															SpinMinimum="0" SpinMaximum="10000" AllowsFraction="True" ShowButtonSpinner="False"
-															Value="{Binding DraftSizeTo, Converter={x:Static conv:DecimalToNullableDoubleConverter.Instance}}"/>
+									<TextBox Grid.Column="6" MaxLength="7"
+											 Text="{Binding SizeRange.To.Text}"
+											 Classes.error="{Binding SizeRange.IsToMarked}"
+											 v:NumericInput.Mode="Decimal"
+											 v:NumericInput.LeaveCommand="{Binding SizeRange.To.LeaveCommand}"/>
 								</Grid>
+								<TextBlock Classes="fieldError"
+										   Text="{Binding SizeRange.VisibleError}"
+										   IsVisible="{Binding SizeRange.HasVisibleError}"/>
 							</StackPanel>
 							<Border Height="1" Background="{DynamicResource SidebarBorder}"/>
 
@@ -621,14 +642,21 @@
 								<TextBlock Text="Час гри (год)" FontSize="15" FontWeight="SemiBold"/>
 								<Grid ColumnDefinitions="Auto,8,*,16,Auto,8,*">
 									<TextBlock Grid.Column="0" Text="від" VerticalAlignment="Center"/>
-									<v:SpinBoundedNumericUpDown Grid.Column="2" FormatString="0.##" Minimum="0" Maximum="100000" Increment="1"
-															SpinMinimum="0" SpinMaximum="100000" AllowsFraction="True" ShowButtonSpinner="False"
-															Value="{Binding DraftHoursFrom, Converter={x:Static conv:DecimalToNullableDoubleConverter.Instance}}"/>
+									<TextBox Grid.Column="2" MaxLength="7"
+											 Text="{Binding HoursRange.From.Text}"
+											 Classes.error="{Binding HoursRange.IsFromMarked}"
+											 v:NumericInput.Mode="Decimal"
+											 v:NumericInput.LeaveCommand="{Binding HoursRange.From.LeaveCommand}"/>
 									<TextBlock Grid.Column="4" Text="до" VerticalAlignment="Center"/>
-									<v:SpinBoundedNumericUpDown Grid.Column="6" FormatString="0.##" Minimum="0" Maximum="100000" Increment="1"
-															SpinMinimum="0" SpinMaximum="100000" AllowsFraction="True" ShowButtonSpinner="False"
-															Value="{Binding DraftHoursTo, Converter={x:Static conv:DecimalToNullableDoubleConverter.Instance}}"/>
+									<TextBox Grid.Column="6" MaxLength="7"
+											 Text="{Binding HoursRange.To.Text}"
+											 Classes.error="{Binding HoursRange.IsToMarked}"
+											 v:NumericInput.Mode="Decimal"
+											 v:NumericInput.LeaveCommand="{Binding HoursRange.To.LeaveCommand}"/>
 								</Grid>
+								<TextBlock Classes="fieldError"
+										   Text="{Binding HoursRange.VisibleError}"
+										   IsVisible="{Binding HoursRange.HasVisibleError}"/>
 							</StackPanel>
 
 						</StackPanel>
