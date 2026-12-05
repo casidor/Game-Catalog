@@ -36,11 +36,9 @@ namespace Game_Catalog.ViewModels
         [ObservableProperty]
         private string _countrySearchText = string.Empty;
 
-        /// <summary> Year the studio was founded. Null if unknown. </summary>
-        [CurrentYearRange(YearLimits.MinFoundationYear)]
-        [NotifyDataErrorInfo]
-        [ObservableProperty]
-        private int? _foundationYear;
+        /// <summary> Year the studio was founded. Empty if unknown. </summary>
+        public NumericField FoundationYear { get; } =
+            new(isInteger: true, YearLimits.MinFoundationYear, YearLimits.MaxYear(), "Рік");
 
         /// <summary> Selected main genre. Null means no genre. </summary>
         [ObservableProperty]
@@ -92,7 +90,7 @@ namespace Game_Catalog.ViewModels
             _studioId = studio.StudioId;
             StudioName = studio.StudioName;
             SelectedCountry = studio.Country;
-            FoundationYear = studio.FoundationYear;
+            FoundationYear.SetValue(studio.FoundationYear);
             SelectedGenre = GenreOptions.FirstOrDefault(g => g?.GenreId == studio.MainGenreId);
             Website = studio.Website;
         }
@@ -103,7 +101,7 @@ namespace Game_Catalog.ViewModels
             StudioId = _studioId,
             StudioName = StudioName,
             Country = SelectedCountry,
-            FoundationYear = FoundationYear,
+            FoundationYear = FoundationYear.IntValue,
             MainGenreId = SelectedGenre?.GenreId,
             Website = Website
         };
@@ -183,7 +181,8 @@ namespace Game_Catalog.ViewModels
             StudioName = TextRules.NormalizeName(StudioName);
             Website = Website.Trim();
             ValidateAllProperties();
-            if (HasErrors) return;
+            FoundationYear.ShowErrors();
+            if (HasErrors || !FoundationYear.IsValid) return;
             Confirmed = true;
             CloseRequested?.Invoke();
         }

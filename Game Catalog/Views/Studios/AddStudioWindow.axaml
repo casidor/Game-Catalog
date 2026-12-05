@@ -66,12 +66,14 @@
 		</DropDownButton>
 
 		<TextBlock Text="Рік заснування"/>
-		<v:SpinBoundedNumericUpDown FormatString="0"
-									SpinMinimum="{x:Static val:YearLimits.FoundationYearMinimum}"
-									SpinMaximum="{x:Static val:YearLimits.FoundationYearMaximum}"
-									SpinStart="{x:Static val:YearLimits.CurrentYear}"
-									ShowButtonSpinner="False"
-									Value="{Binding FoundationYear, Converter={x:Static conv:DecimalToNullableIntConverter.Instance}}"/>
+		<TextBox MaxLength="4"
+				 Text="{Binding FoundationYear.Text}"
+				 Classes.error="{Binding FoundationYear.HasVisibleError}"
+				 v:NumericInput.Mode="Integer"
+				 v:NumericInput.LeaveCommand="{Binding FoundationYear.LeaveCommand}"/>
+		<TextBlock Classes="fieldError"
+				   Text="{Binding FoundationYear.VisibleError}"
+				   IsVisible="{Binding FoundationYear.HasVisibleError}"/>
 
 		<TextBlock Text="Основний жанр"/>
 		<Grid ColumnDefinitions="*,Auto">

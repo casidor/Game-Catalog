@@ -221,12 +221,14 @@
 				<Grid ColumnDefinitions="*,12,*,12,*">
 					<StackPanel Grid.Column="0" Spacing="4">
 						<TextBlock Text="Рік випуску"/>
-						<v:SpinBoundedNumericUpDown FormatString="0"
-													SpinMinimum="{x:Static val:YearLimits.ReleaseYearMinimum}"
-													SpinMaximum="{x:Static val:YearLimits.ReleaseYearMaximum}"
-													SpinStart="{x:Static val:YearLimits.CurrentYear}"
-													ShowButtonSpinner="False"
-													Value="{Binding ReleaseYear, Converter={x:Static conv:DecimalToNullableIntConverter.Instance}}"/>
+						<TextBox MaxLength="4"
+								 Text="{Binding ReleaseYear.Text}"
+								 Classes.error="{Binding ReleaseYear.HasVisibleError}"
+								 v:NumericInput.Mode="Integer"
+								 v:NumericInput.LeaveCommand="{Binding ReleaseYear.LeaveCommand}"/>
+						<TextBlock Classes="fieldError"
+								   Text="{Binding ReleaseYear.VisibleError}"
+								   IsVisible="{Binding ReleaseYear.HasVisibleError}"/>
 					</StackPanel>
 					<StackPanel Grid.Column="2" Spacing="4">
 						<TextBlock Text="Статус"/>
@@ -242,8 +244,14 @@
 					</StackPanel>
 					<StackPanel Grid.Column="4" Spacing="4">
 						<TextBlock Text="Оцінка (1-10)"/>
-						<v:SpinBoundedNumericUpDown FormatString="0" SpinMinimum="1" SpinMaximum="10"
-													Value="{Binding PersonalRating, Converter={x:Static conv:DecimalToNullableIntConverter.Instance}}"/>
+						<TextBox MaxLength="2"
+								 Text="{Binding PersonalRating.Text}"
+								 Classes.error="{Binding PersonalRating.HasVisibleError}"
+								 v:NumericInput.Mode="Integer"
+								 v:NumericInput.LeaveCommand="{Binding PersonalRating.LeaveCommand}"/>
+						<TextBlock Classes="fieldError"
+								   Text="{Binding PersonalRating.VisibleError}"
+								   IsVisible="{Binding PersonalRating.HasVisibleError}"/>
 					</StackPanel>
 				</Grid>
 

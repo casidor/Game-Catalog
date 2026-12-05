@@ -36,21 +36,16 @@ namespace Game_Catalog.ViewModels
         [ObservableProperty]
         private Studio? _selectedStudio;
 
-        /// <summary> Release year. Null if unknown. </summary>
-        [CurrentYearRange(YearLimits.MinReleaseYear, YearLimits.ReleaseYearsAhead)]
-        [NotifyDataErrorInfo]
-        [ObservableProperty]
-        private int? _releaseYear;
+        /// <summary> Release year. Empty if unknown. </summary>
+        public NumericField ReleaseYear { get; } =
+            new(isInteger: true, YearLimits.MinReleaseYear, YearLimits.MaxYear(YearLimits.ReleaseYearsAhead), "Рік");
 
         /// <summary> Playing status. </summary>
         [ObservableProperty]
         private GameStatus _status = GameStatus.Planned;
 
-        /// <summary> Personal rating from 1 to 10. Null if not rated. </summary>
-        [Range(1, 10, ErrorMessage = "Оцінка від 1 до 10")]
-        [NotifyDataErrorInfo]
-        [ObservableProperty]
-        private int? _personalRating;
+        /// <summary> Personal rating from 1 to 10. Empty if not rated. </summary>
+        public NumericField PersonalRating { get; } = new(isInteger: true, 1, 10, "Оцінка");
 
         /// <summary> Description of the game. </summary>
         [MaxLength(1000, ErrorMessage = "Опис не може перевищувати 1000 символів")]
@@ -245,9 +240,9 @@ namespace Game_Catalog.ViewModels
 
             Title = game.GameTitle;
             SelectedStudio = Studios.FirstOrDefault(s => s.StudioId == game.DeveloperId);
-            ReleaseYear = game.ReleaseYear;
+            ReleaseYear.SetValue(game.ReleaseYear);
             Status = game.GameStatus;
-            PersonalRating = game.PersonalRating;
+            PersonalRating.SetValue(game.PersonalRating);
             Description = game.GameDescription;
             CoverImagePath = game.CoverImagePath;
             BackgroundImagePath = game.BackgroundImagePath;
@@ -574,10 +569,10 @@ namespace Game_Catalog.ViewModels
             ParentGameId = _parentGameId,
             GameTitle = Title,
             GameDescription = Description,
-            ReleaseYear = ReleaseYear,
+            ReleaseYear = ReleaseYear.IntValue,
             GameStatus = Status,
             SizeGB = SizeGb,
-            PersonalRating = PersonalRating,
+            PersonalRating = PersonalRating.IntValue,
             CoverImagePath = StoredOrPrevious(CoverImagePath, _source?.CoverImagePath),
             BackgroundImagePath = IsDlc ? string.Empty : StoredOrPrevious(BackgroundImagePath, _source?.BackgroundImagePath),
             ExecutablePath = ExecutablePath,
@@ -603,7 +598,9 @@ namespace Game_Catalog.ViewModels
             Title = TextRules.NormalizeName(Title);
             Description = TextRules.NormalizeFree(Description);
             ValidateAllProperties();
-            if (HasErrors)
+            ReleaseYear.ShowErrors();
+            PersonalRating.ShowErrors();
+            if (HasErrors || !ReleaseYear.IsValid || !PersonalRating.IsValid)
             {
                 SelectedTabIndex = 0;
                 return;
