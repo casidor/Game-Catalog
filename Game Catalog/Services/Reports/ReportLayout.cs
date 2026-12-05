@@ -44,8 +44,6 @@ namespace Game_Catalog.Services
         /// <summary> Text shown in a cell when the value is missing. </summary>
         public const string Missing = "–";
 
-        private const string AppName = "Бібліотека відеоігор";
-
         private const string TextColor = "#0F172A";
         private const string MutedColor = "#64748B";
         private const string MissingColor = "#94A3B8";
@@ -71,8 +69,10 @@ namespace Game_Catalog.Services
         private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("uk-UA");
 
         /// <summary>
-        /// Creates an A4 report. The title and the summary cards are shown on the first page only;
-        /// the footer with the app name and the page number is on every page.
+        /// Creates an A4 report. The title and the summary cards are shown on the first page only.
+        /// Right under the table, once at the end, comes the closing line with the generation time
+        /// and a signature, so no blank space is left between the table and it.
+        /// Only the page number stays at the bottom corner of every page.
         /// </summary>
         /// <param name="title"> Report title, also stored in the PDF metadata. </param>
         /// <param name="facts"> Summary values shown as cards under the title, such as totals or the period. </param>
@@ -84,6 +84,7 @@ namespace Game_Catalog.Services
             IReadOnlyList<ReportColumn<T>> columns, IReadOnlyList<T> rows, ReportGrouping<T>? grouping = null)
         {
             var size = landscape ? PageSizes.A4.Landscape() : PageSizes.A4;
+            var generatedAt = DateTime.Now;
 
             return Document.Create(document => document.Page(page =>
                 {
@@ -95,8 +96,9 @@ namespace Game_Catalog.Services
                     {
                         column.Item().Element(intro => ComposeIntro(intro, title, facts));
                         column.Item().PaddingTop(16).Element(table => ComposeTable(table, columns, rows, grouping));
+                        column.Item().ShowEntire().Element(closing => ComposeClosing(closing, generatedAt));
                     });
-                    page.Footer().PaddingTop(8).Element(ComposeFooter);
+                    page.Footer().PaddingTop(8).Element(ComposePageNumber);
                 }))
                 .WithMetadata(new DocumentMetadata { Title = title });
         }
@@ -238,7 +240,7 @@ namespace Game_Catalog.Services
             _ => container.AlignLeft()
         };
 
-        /// <summary> Title with an accent bar and the generation time, then a row of summary cards. </summary>
+        /// <summary> Title with an accent bar, then a row of summary cards. </summary>
         private static void ComposeIntro(IContainer container, string title, IReadOnlyList<ReportFact> facts)
         {
             container.Column(column =>
@@ -248,9 +250,6 @@ namespace Game_Catalog.Services
                     row.ConstantItem(4).Background(AccentColor);
                     row.ConstantItem(12);
                     row.RelativeItem().AlignMiddle().Text(title).FontSize(24).Bold();
-                    row.AutoItem().AlignMiddle()
-                        .Text($"Сформовано: {DateTime.Now.ToString("dd.MM.yyyy HH:mm", Culture)}")
-                        .FontColor(MutedColor);
                 });
 
                 if (facts.Count == 0) return;
@@ -276,19 +275,32 @@ namespace Game_Catalog.Services
             });
         }
 
-        private static void ComposeFooter(IContainer container)
+        /// <summary>
+        /// Closing line right under the table, kept on one page: the generation time on the left,
+        /// a signature line on the right.
+        /// </summary>
+        private static void ComposeClosing(IContainer container, DateTime generatedAt)
         {
-            container.BorderTop(0.5f).BorderColor(LineColor).PaddingTop(6).Row(row =>
-            {
-                row.RelativeItem().Text(AppName).FontColor(MutedColor);
-                row.RelativeItem().AlignRight().Text(text =>
+            container.PaddingTop(10).BorderTop(0.5f).BorderColor(LineColor).PaddingTop(14)
+                .DefaultTextStyle(style => style.FontColor(MutedColor))
+                .Row(row =>
                 {
-                    text.DefaultTextStyle(style => style.FontColor(MutedColor));
-                    text.Span("Сторінка ");
-                    text.CurrentPageNumber();
-                    text.Span(" з ");
-                    text.TotalPages();
+                    row.RelativeItem().AlignBottom()
+                        .Text($"Станом на {generatedAt.ToString("dd.MM.yyyy HH:mm", Culture)}");
+                    row.AutoItem().AlignBottom().Text("Підпис ____________________");
                 });
+        }
+
+        /// <summary> Page number in the bottom right corner of every page. </summary>
+        private static void ComposePageNumber(IContainer container)
+        {
+            container.AlignRight().Text(text =>
+            {
+                text.DefaultTextStyle(style => style.FontColor(MutedColor));
+                text.Span("Сторінка ");
+                text.CurrentPageNumber();
+                text.Span(" з ");
+                text.TotalPages();
             });
         }
     }
