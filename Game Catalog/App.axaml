@@ -3,6 +3,7 @@
              x:Class="Game_Catalog.App"
              xmlns:local="using:Game_Catalog"
              xmlns:conv="using:Game_Catalog.Converters"
+             xmlns:v="using:Game_Catalog.Views"
              RequestedThemeVariant="Dark">
     <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
@@ -168,6 +169,18 @@
             <Setter Property="Foreground" Value="{DynamicResource SystemControlErrorTextForegroundBrush}"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+
+        <!-- Dates are picked in the calendar only: the field shows the picked date and opens the calendar on a press -->
+        <Style Selector="CalendarDatePicker">
+            <Setter Property="v:DatePickerBehavior.OpenOnClick" Value="True"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <!-- The text box inside only shows the date: presses and the pointer go to the picker under it -->
+        <Style Selector="CalendarDatePicker /template/ TextBox#PART_TextBox">
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
         </Style>
     </Application.Styles>
 </Application>

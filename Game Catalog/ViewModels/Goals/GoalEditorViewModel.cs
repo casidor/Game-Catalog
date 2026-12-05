@@ -46,12 +46,7 @@ namespace Game_Catalog.ViewModels
         [ObservableProperty] private int _selectedPriority = 3;
 
         /// <summary> Planned completion date. Null means no deadline. </summary>
-        [ObservableProperty]
-        [NotifyPropertyChangedFor(nameof(HasDueDate))]
-        private DateTime? _dueDate;
-
-        /// <summary> True when a due date is set, so it can be cleared. </summary>
-        public bool HasDueDate => DueDate != null;
+        [ObservableProperty] private DateTime? _dueDate;
 
         /// <summary> Earliest due date the calendar offers: today for a new goal, the creation day for an existing one. </summary>
         public DateTime MinDueDate { get; }
@@ -161,10 +156,6 @@ namespace Game_Catalog.ViewModels
 
         /// <summary> Applies the game picked in the list. </summary>
         public void PickGame(Game game) => SelectedGame = game;
-
-        /// <summary> Removes the due date, leaving the goal without a deadline. </summary>
-        [RelayCommand]
-        private void ClearDueDate() => DueDate = null;
 
         /// <summary> Checks what the database cannot explain well. Returns a message, or null if the form is complete. </summary>
         private string? Validate()
