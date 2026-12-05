@@ -3,7 +3,6 @@
 			 xmlns:vm="using:Game_Catalog.ViewModels"
 			 xmlns:models="using:Game_Catalog.Models"
 			 xmlns:conv="using:Game_Catalog.Converters"
-			 xmlns:val="using:Game_Catalog.Validation"
 			 xmlns:v="using:Game_Catalog.Views"
 			 x:Class="Game_Catalog.Views.GamesListView"
 			 x:DataType="vm:GamesListViewModel">

@@ -4,7 +4,6 @@
 		xmlns:models="using:Game_Catalog.Models"
 		xmlns:svc="using:Game_Catalog.Services"
 		xmlns:conv="using:Game_Catalog.Converters"
-		xmlns:val="using:Game_Catalog.Validation"
 		xmlns:v="using:Game_Catalog.Views"
 		x:Class="Game_Catalog.Views.AddGameWindow"
 		x:DataType="vm:AddGameViewModel"

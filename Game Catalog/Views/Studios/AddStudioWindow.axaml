@@ -2,7 +2,6 @@
 		xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 		xmlns:vm="using:Game_Catalog.ViewModels"
 		xmlns:conv="using:Game_Catalog.Converters"
-		xmlns:val="using:Game_Catalog.Validation"
 		xmlns:v="using:Game_Catalog.Views"
 		x:Class="Game_Catalog.Views.AddStudioWindow"
 		x:DataType="vm:AddStudioViewModel"
