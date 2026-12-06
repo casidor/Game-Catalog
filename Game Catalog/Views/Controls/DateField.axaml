@@ -1,0 +1,21 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+			 xmlns:v="using:Game_Catalog.Views"
+			 x:Class="Game_Catalog.Views.DateField">
+
+	<!-- An optional date: the calendar, and a button that clears the date once one is picked -->
+	<Grid ColumnDefinitions="*,Auto">
+		<CalendarDatePicker Grid.Column="0"
+							SelectedDate="{Binding $parent[v:DateField].SelectedDate}"
+							DisplayDateStart="{Binding $parent[v:DateField].DisplayDateStart}"
+							PlaceholderText="{Binding $parent[v:DateField].PlaceholderText}"
+							SelectedDateFormat="Custom"
+							CustomDateFormatString="dd.MM.yyyy"
+							HorizontalAlignment="Stretch"/>
+		<Button Grid.Column="1" Margin="8,0,0,0"
+				Content="✕" ToolTip.Tip="Очистити дату"
+				IsVisible="{Binding $parent[v:DateField].SelectedDate, Converter={x:Static ObjectConverters.IsNotNull}}"
+				Click="OnClearClick"/>
+	</Grid>
+
+</UserControl>

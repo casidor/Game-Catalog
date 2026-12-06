@@ -1,0 +1,83 @@
+﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Game_Catalog.Models;
+using Game_Catalog.Validation;
+using System;
+using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
+
+namespace Game_Catalog.ViewModels
+{
+    /// <summary> ViewModel for the add/edit tag dialog. </summary>
+    public partial class AddTagViewModel : ViewModelBase
+    {
+        /// <summary> Name of the tag entered by the user. </summary>
+        [Required(ErrorMessage = "Назва не може бути порожньою")]
+        [MinLength(2, ErrorMessage = "Назва занадто коротка")]
+        [MaxLength(50, ErrorMessage = "Назва не може перевищувати 50 символів")]
+        [NameText]
+        [NotifyDataErrorInfo]
+        [ObservableProperty]
+        private string _tagName = string.Empty;
+
+        /// <summary> Selected palette entry. The "no color" entry means the tag has no color. </summary>
+        [ObservableProperty]
+        private TagColor? _selectedColor = TagPalette.NoColor;
+
+        /// <summary> Palette options offered in the dialog: "no color" first, then the colors. </summary>
+        public IReadOnlyList<TagColor> Options => TagPalette.Options;
+
+        /// <summary> Indicates whether the user confirmed the dialog. </summary>
+        public bool Confirmed { get; private set; }
+
+        /// <summary> Raised when the dialog should close. </summary>
+        public event Action? CloseRequested;
+
+        /// <summary> Title displayed in the window header. </summary>
+        public string WindowTitle { get; }
+
+        private readonly int _tagId;
+
+        /// <summary> Initializes the dialog for adding a new tag. </summary>
+        public AddTagViewModel()
+        {
+            WindowTitle = "Додати тег";
+        }
+
+        /// <summary> Initializes the dialog for editing an existing tag. </summary>
+        public AddTagViewModel(Tag tag)
+        {
+            WindowTitle = "Редагувати тег";
+            _tagId = tag.TagId;
+            TagName = tag.TagName;
+            SelectedColor = TagPalette.Find(tag.Color) ?? TagPalette.NoColor;
+        }
+
+        /// <summary> Builds a tag object from the entered data. </summary>
+        public Tag BuildTag() => new Tag
+        {
+            TagId = _tagId,
+            TagName = TagName,
+            Color = SelectedColor?.Key ?? string.Empty
+        };
+
+        /// <summary> Validates the form and closes the dialog. </summary>
+        [RelayCommand]
+        private void Confirm()
+        {
+            TagName = TextRules.NormalizeName(TagName);
+            ValidateAllProperties();
+            if (HasErrors) return;
+            Confirmed = true;
+            CloseRequested?.Invoke();
+        }
+
+        /// <summary> Cancels the dialog. </summary>
+        [RelayCommand]
+        private void Cancel()
+        {
+            Confirmed = false;
+            CloseRequested?.Invoke();
+        }
+    }
+}

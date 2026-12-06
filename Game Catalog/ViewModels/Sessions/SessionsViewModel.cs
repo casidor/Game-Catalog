@@ -1,0 +1,193 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Game_Catalog.Data.Repositories;
+using Game_Catalog.Models;
+using Game_Catalog.Services;
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using DatabaseException = Game_Catalog.Data.DatabaseException;
+
+namespace Game_Catalog.ViewModels
+{
+    /// <summary> ViewModel for the sessions page: the sessions table plus the filter panel, all applied by the database. </summary>
+    public partial class SessionsViewModel : ViewModelBase
+    {
+        /// <summary> Filter currently applied to the list. </summary>
+        private SessionFilter _applied = new();
+
+        /// <summary> Sessions table: rows, sorting, selection, editing and deleting. </summary>
+        public SessionTableViewModel Table { get; }
+
+        /// <summary> Game dropdown of the filter panel. </summary>
+        public MultiSelectField Games { get; } = new("Усі ігри");
+
+        /// <summary> Entry methods offered in the filter panel. </summary>
+        public MethodOption[] MethodOptions { get; } =
+        {
+            new("Усі", null),
+            new("Вручну", EntryMethod.Manual),
+            new("Авто", EntryMethod.Auto)
+        };
+
+        /// <summary> Draft entry method, edited in the panel. </summary>
+        [ObservableProperty] private MethodOption _draftMethod;
+
+        /// <summary> Start date range of the filter panel. </summary>
+        public DateRange DateRange { get; } = new();
+
+        /// <summary> Duration range of the filter panel, in hours: a session lasts at most 7 days. </summary>
+        public NumericRange HoursRange { get; } = new(isInteger: false, 0, 168);
+
+        /// <summary> Indicates whether the filter panel is open. </summary>
+        [ObservableProperty] private bool _isFilterPanelOpen;
+
+        /// <summary> True when a filter is applied to the list. </summary>
+        public bool HasActiveFilter => !_applied.IsEmpty;
+
+        /// <summary> Number of filter groups that are currently applied. </summary>
+        public int ActiveFilterCount =>
+            (_applied.GameIds.Count > 0 ? 1 : 0) +
+            (_applied.Method != null ? 1 : 0) +
+            (_applied.DateFrom != null || _applied.DateTo != null ? 1 : 0) +
+            (_applied.DurationFrom != null || _applied.DurationTo != null ? 1 : 0);
+
+        /// <summary> Caption of the toolbar filter button. </summary>
+        public string FiltersButtonText =>
+            ActiveFilterCount > 0 ? $"⚙ Фільтри · {ActiveFilterCount}" : "⚙ Фільтри";
+
+        /// <summary> True when there are no sessions and no filter is applied. </summary>
+        public bool IsEmpty => Table.Rows.Count == 0 && !HasActiveFilter;
+
+        /// <summary> True when the applied filter leaves no sessions. </summary>
+        public bool IsFilteredEmpty => Table.Rows.Count == 0 && HasActiveFilter;
+
+        public SessionsViewModel()
+        {
+            _draftMethod = MethodOptions[0];
+
+            Table = new SessionTableViewModel((sortField, descending) =>
+                SessionRepository.GetAll(_applied with { SortField = sortField, SortDescending = descending }));
+
+            // A session changed in the table may affect the filter (e.g. a game added from the editor).
+            Table.DataChanged += Load;
+        }
+
+        /// <summary> Loads the page data when the page is shown. </summary>
+        public override void OnNavigatedTo() => Load();
+
+        /// <summary> Refreshes the game list of the filter and the table. Called when the page is shown. </summary>
+        public void Load()
+        {
+            IsFilterPanelOpen = false;
+            try
+            {
+                var games = GameRepository.GetAll(new GameFilter { IsArchived = false });
+
+                _applied = _applied with
+                {
+                    GameIds = _applied.GameIds.Where(id => games.Any(g => g.GameId == id)).ToList()
+                };
+
+                Games.Refill(games.Select(g => new FilterOption(g.GameTitle, g.GameId)));
+                SyncDraftFromApplied();
+            }
+            catch (DatabaseException ex)
+            {
+                _ = ShowErrorAsync("Помилка завантаження фільтрів", ex);
+            }
+
+            Reload();
+        }
+
+        /// <summary> Reloads the table with the applied filter and refreshes the filter and empty state indicators. </summary>
+        private void Reload()
+        {
+            Table.Reload();
+
+            OnPropertyChanged(nameof(HasActiveFilter));
+            OnPropertyChanged(nameof(IsEmpty));
+            OnPropertyChanged(nameof(IsFilteredEmpty));
+            OnPropertyChanged(nameof(ActiveFilterCount));
+            OnPropertyChanged(nameof(FiltersButtonText));
+        }
+
+        /// <summary> Copies the applied filter into the panel controls. </summary>
+        private void SyncDraftFromApplied()
+        {
+            Games.SetChecked(_applied.GameIds);
+            DraftMethod = MethodOptions.First(o => o.Value == _applied.Method);
+            DateRange.From = _applied.DateFrom;
+            DateRange.To = _applied.DateTo;
+            HoursRange.SetValues(_applied.DurationFrom?.TotalHours, _applied.DurationTo?.TotalHours);
+        }
+
+        /// <summary> Opens the filter panel showing the currently applied values. </summary>
+        [RelayCommand]
+        private void OpenFilters()
+        {
+            SyncDraftFromApplied();
+            IsFilterPanelOpen = true;
+        }
+
+        /// <summary> Applies the panel values, closes the panel and reloads the list. </summary>
+        [RelayCommand]
+        private void ApplyFilters()
+        {
+            HoursRange.ShowErrors();
+            if (!DateRange.IsValid || !HoursRange.IsValid)
+                return;
+
+            _applied = new SessionFilter
+            {
+                GameIds = Games.CheckedOptions.Select(o => o.Id).ToList(),
+                Method = DraftMethod.Value,
+                DateFrom = DateRange.From,
+                DateTo = DateRange.To,
+                DurationFrom = HoursRange.From.Value is { } fromHours ? TimeSpan.FromHours(fromHours) : null,
+                DurationTo = HoursRange.To.Value is { } toHours ? TimeSpan.FromHours(toHours) : null
+            };
+            IsFilterPanelOpen = false;
+            Reload();
+        }
+
+        /// <summary> Closes the panel and discards unapplied changes. </summary>
+        [RelayCommand]
+        private void CancelFilters() => IsFilterPanelOpen = false;
+
+        /// <summary> Clears the panel controls without touching the applied filter or the table. </summary>
+        [RelayCommand]
+        private void ClearDraft()
+        {
+            Games.SetChecked(Array.Empty<int>());
+            DraftMethod = MethodOptions[0];
+            DateRange.Clear();
+            HoursRange.Clear();
+        }
+
+        /// <summary> Removes the applied filter and resets the panel. </summary>
+        [RelayCommand]
+        private void ResetFilters()
+        {
+            _applied = new SessionFilter();
+            SyncDraftFromApplied();
+            IsFilterPanelOpen = false;
+            Reload();
+        }
+
+        /// <summary> Opens the editor for a new session. The editor saves the session itself. </summary>
+        [RelayCommand]
+        private async Task AddAsync()
+        {
+            var saved = await Dialogs.Current.ShowSessionEditorAsync();
+            if (saved != null)
+                Load();
+        }
+
+        /// <summary> Shows a plain alert for our own errors and a detailed one for database failures. </summary>
+        private static Task ShowErrorAsync(string title, DatabaseException ex) =>
+            ex.InnerException == null
+                ? Dialogs.Current.AlertAsync(title, ex.Message)
+                : Dialogs.Current.ErrorAsync(title, ex.Message, ex);
+    }
+}

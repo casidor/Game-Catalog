@@ -21,6 +21,7 @@ namespace Game_Catalog.Converters
             {
                 GameStatus.Planned => "Планую",
                 GameStatus.Playing => "Граю",
+                GameStatus.OnHold => "На паузі",
                 GameStatus.Completed => "Пройдено",
                 GameStatus.Abandoned => "Закинуто",
                 _ => null

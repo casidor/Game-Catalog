@@ -1,0 +1,275 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+			 xmlns:vm="using:Game_Catalog.ViewModels"
+			 xmlns:models="using:Game_Catalog.Models"
+			 xmlns:conv="using:Game_Catalog.Converters"
+			 x:Class="Game_Catalog.Views.GameDetailsView"
+			 xmlns:views="using:Game_Catalog.Views"
+			 x:DataType="vm:GameDetailsViewModel">
+	<Grid>
+
+		<!-- Layer 1: blurred background over the whole page, covered by a theme-colored veil -->
+		<Panel ClipToBounds="True" IsHitTestVisible="False">
+			<Image Source="{Binding BlurImage}"
+				   Stretch="UniformToFill"
+				   Effect="blur(60)"
+				   IsVisible="{Binding HasBackground}"/>
+			<Border Background="{DynamicResource AppBackground}" Opacity="0.85"/>
+		</Panel>
+
+		<!-- Layer 2: page content -->
+		<Grid RowDefinitions="56,*">
+
+			<!-- Top bar: stays in place on every tab -->
+			<Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*,Auto,Auto" Margin="16,0,156,0">
+				<Button Grid.Column="0" Content="← Назад"
+						Command="{Binding GoBackCommand}" Padding="8,4"
+						VerticalAlignment="Center"/>
+				<Border Grid.Column="1" Width="32" Height="32" Margin="16,0,0,0"
+						VerticalAlignment="Center"
+						IsVisible="{Binding HasIcon}">
+					<Image Source="{Binding IconImage}" Stretch="Uniform"
+						   RenderOptions.BitmapInterpolationMode="HighQuality"/>
+				</Border>
+				<TextBlock Grid.Column="2" Text="{Binding Title}"
+						   FontSize="24" FontWeight="Bold"
+						   VerticalAlignment="Center"
+						   TextTrimming="CharacterEllipsis"
+						   Margin="12,0,16,0"/>
+
+				<!-- Search of the goals tab, shown only there -->
+				<StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" Margin="0,0,16,0"
+							VerticalAlignment="Center"
+							IsVisible="{Binding IsGoalsTab}">
+					<TextBlock Text="{Binding Goals.Table.SearchSummary}"
+							   IsVisible="{Binding Goals.Table.SearchSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+							   FontSize="12" Opacity="0.6" VerticalAlignment="Center"/>
+					<TextBox Text="{Binding Goals.Table.SearchText}"
+							 PlaceholderText="🔍 Пошук цілі..."
+							 Width="220" VerticalAlignment="Center"/>
+				</StackPanel>
+
+				<!-- Tabs -->
+				<TabStrip Grid.Column="4" VerticalAlignment="Center"
+						  SelectedIndex="{Binding SelectedTabIndex}">
+					<TabStrip.Styles>
+						<Style Selector="TabStripItem">
+							<Setter Property="FontSize" Value="16"/>
+							<Setter Property="MinHeight" Value="40"/>
+						</Style>
+					</TabStrip.Styles>
+					<TabStripItem Content="Деталі"/>
+					<TabStripItem Content="Сесії"/>
+					<TabStripItem Content="Цілі"/>
+					<TabStripItem Content="DLC"/>
+				</TabStrip>
+			</Grid>
+
+			<!-- Details tab: two columns, each with its own scrolling -->
+			<Grid Grid.Row="1" ColumnDefinitions="280,*"
+				  IsVisible="{Binding IsDetailsTab}">
+
+				<!-- Left: cover, actions and fields -->
+				<ScrollViewer Grid.Column="0">
+					<StackPanel Spacing="8" Margin="16,0,16,16">
+						<Border Width="248" Height="330" CornerRadius="8" ClipToBounds="True"
+								HorizontalAlignment="Left"
+								Background="{DynamicResource CardBackground}">
+							<Panel>
+								<Image Source="{Binding CoverImage}" Stretch="UniformToFill"
+									   IsVisible="{Binding HasCover}"/>
+								<TextBlock Text="🎮" FontSize="48"
+										   HorizontalAlignment="Center" VerticalAlignment="Center"
+										   IsVisible="{Binding !HasCover}"/>
+							</Panel>
+						</Border>
+
+						<!-- Main action: play, start a session by hand, or end the running one -->
+						<Panel Margin="0,0,0,8" IsVisible="{Binding HasMainAction}">
+							<Button Classes="accent" Height="40"
+									HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+									Content="▶ Грати" Command="{Binding PlayCommand}"
+									IsVisible="{Binding ShowPlay}"/>
+							<Button Classes="accent" Height="40"
+									HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+									Content="▶ Почати сесію" Command="{Binding StartSessionCommand}"
+									IsVisible="{Binding ShowStartSession}"/>
+							<Border Height="40" CornerRadius="4"
+									Background="{DynamicResource CardBackground}"
+									IsVisible="{Binding ShowUnreleased}">
+								<TextBlock Text="{Binding UnreleasedText}" Opacity="0.7"
+										   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+							</Border>
+							<Button Height="40"
+									HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+									Command="{Binding StopSessionCommand}"
+									IsVisible="{Binding IsPlaying}">
+								<TextBlock Text="{Binding ElapsedText, StringFormat='■ Завершити · {0}'}"/>
+							</Button>
+						</Panel>
+
+						<!-- Actions: edit plus a menu with the rest -->
+						<Grid ColumnDefinitions="2*,8,*" Margin="0,0,0,8">
+							<Button Grid.Column="0" Content="✏ Редагувати"
+									Command="{Binding EditCommand}"
+									HorizontalAlignment="Stretch"/>
+							<Button Grid.Column="2" Content="⋯" ToolTip.Tip="Інші дії"
+									HorizontalAlignment="Stretch">
+								<Button.Flyout>
+									<MenuFlyout>
+										<MenuItem Header="📂 Відкрити теку гри" Command="{Binding OpenInstallFolderCommand}"
+												  IsVisible="{Binding HasInstallFolder}"/>
+										<MenuItem Header="📦 В архів" Command="{Binding ArchiveCommand}"
+												  IsVisible="{Binding !IsArchived}"/>
+										<MenuItem Header="♻ Відновити" Command="{Binding RestoreCommand}"
+												  IsVisible="{Binding IsArchived}"/>
+										<MenuItem Header="🗑 Видалити" Command="{Binding DeleteCommand}"/>
+									</MenuFlyout>
+								</Button.Flyout>
+							</Button>
+						</Grid>
+
+						<TextBlock Text="Деталі" FontSize="14" FontWeight="SemiBold"/>
+						<Border Height="1" Background="{DynamicResource SidebarBorder}"/>
+
+						<Grid ColumnDefinitions="130,*">
+							<TextBlock Grid.Column="0" Text="Статус" Opacity="0.6"/>
+							<TextBlock Grid.Column="1"
+									   Text="{Binding Status, Converter={x:Static conv:GameStatusConverter.Instance}}"/>
+						</Grid>
+						<Grid ColumnDefinitions="130,*">
+							<TextBlock Grid.Column="0" Text="Оцінка" Opacity="0.6"/>
+							<TextBlock Grid.Column="1" Text="{Binding RatingText, TargetNullValue={StaticResource NoValue}}"/>
+						</Grid>
+						<Grid ColumnDefinitions="130,*">
+							<TextBlock Grid.Column="0" Text="Студія" Opacity="0.6"/>
+							<TextBlock Grid.Column="1" Text="{Binding DeveloperName}" TextWrapping="Wrap"/>
+						</Grid>
+						<Grid ColumnDefinitions="130,*">
+							<TextBlock Grid.Column="0" Text="Рік випуску" Opacity="0.6"/>
+							<TextBlock Grid.Column="1" Text="{Binding YearText, TargetNullValue={StaticResource NoValue}}"/>
+						</Grid>
+						<Grid ColumnDefinitions="130,*">
+							<TextBlock Grid.Column="0" Text="Розмір на диску" Opacity="0.6"/>
+							<TextBlock Grid.Column="1" Text="{Binding SizeText, TargetNullValue={StaticResource NoValue}}"/>
+						</Grid>
+						<Grid ColumnDefinitions="130,*">
+							<TextBlock Grid.Column="0" Text="Часу зіграно" Opacity="0.6"/>
+							<TextBlock Grid.Column="1"
+									   Text="{Binding TotalHours, Converter={x:Static conv:DurationConverter.Instance}}"/>
+						</Grid>
+						<Grid ColumnDefinitions="130,*">
+							<TextBlock Grid.Column="0" Text="У бібліотеці" Opacity="0.6"/>
+							<TextBlock Grid.Column="1" Text="{Binding DaysInLibraryText}"/>
+						</Grid>
+						<Grid ColumnDefinitions="130,*">
+							<TextBlock Grid.Column="0" Text="Додано" Opacity="0.6"/>
+							<TextBlock Grid.Column="1"
+									   Text="{Binding AddedAt, StringFormat='{}{0:dd.MM.yyyy}'}"/>
+						</Grid>
+						<Grid ColumnDefinitions="130,*">
+							<TextBlock Grid.Column="0" Text="Жанри" Opacity="0.6"/>
+							<TextBlock Grid.Column="1" Text="{Binding GenresText, TargetNullValue={StaticResource NoValue}}" TextWrapping="Wrap"/>
+						</Grid>
+					</StackPanel>
+				</ScrollViewer>
+
+				<!-- Right: banner, then tags, platforms and description -->
+				<ScrollViewer Grid.Column="1">
+					<StackPanel>
+
+						<!-- Banner: full column width, fades into the page background at the bottom -->
+						<Border MaxHeight="590" ClipToBounds="True"
+								IsVisible="{Binding HasBackground}">
+							<Border.OpacityMask>
+								<LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+									<GradientStop Offset="0.0" Color="#FFFFFFFF"/>
+									<GradientStop Offset="0.8" Color="#FFFFFFFF"/>
+									<GradientStop Offset="1.0" Color="#00FFFFFF"/>
+								</LinearGradientBrush>
+							</Border.OpacityMask>
+							<StackPanel>
+								<Image Source="{Binding BackgroundImage}" Stretch="Uniform"/>
+							</StackPanel>
+						</Border>
+
+						<StackPanel Spacing="8" Margin="16,0,16,16">
+
+							<TextBlock Text="Теги" FontSize="14" FontWeight="SemiBold"/>
+							<Border Height="1" Background="{DynamicResource SidebarBorder}"/>
+							<ItemsControl ItemsSource="{Binding Tags}" IsVisible="{Binding HasTags}">
+								<ItemsControl.ItemsPanel>
+									<ItemsPanelTemplate>
+										<WrapPanel Orientation="Horizontal"/>
+									</ItemsPanelTemplate>
+								</ItemsControl.ItemsPanel>
+								<ItemsControl.ItemTemplate>
+									<DataTemplate x:DataType="models:Tag">
+										<Border CornerRadius="12" Padding="10,3" Margin="0,0,6,6"
+												Background="{Binding Color, Converter={x:Static conv:TagBadgeBrushConverter.Instance}, ConverterParameter=Background}">
+											<TextBlock Text="{Binding TagName}"
+													   FontSize="12" FontWeight="SemiBold"
+													   Foreground="{Binding Color, Converter={x:Static conv:TagBadgeBrushConverter.Instance}, ConverterParameter=Foreground}"/>
+										</Border>
+									</DataTemplate>
+								</ItemsControl.ItemTemplate>
+							</ItemsControl>
+							<TextBlock Text="Тегів немає" Opacity="0.5"
+									   IsVisible="{Binding !HasTags}"/>
+
+							<TextBlock Text="Платформи" FontSize="14" FontWeight="SemiBold" Margin="0,12,0,0"/>
+							<Border Height="1" Background="{DynamicResource SidebarBorder}"/>
+							<ItemsControl ItemsSource="{Binding Platforms}" IsVisible="{Binding HasPlatforms}">
+								<ItemsControl.ItemsPanel>
+									<ItemsPanelTemplate>
+										<WrapPanel Orientation="Horizontal"/>
+									</ItemsPanelTemplate>
+								</ItemsControl.ItemsPanel>
+								<ItemsControl.ItemTemplate>
+									<DataTemplate x:DataType="models:Platform">
+										<Border CornerRadius="12" Padding="6,3,10,3" Margin="0,0,6,6"
+												Background="#30808080">
+											<StackPanel Orientation="Horizontal" Spacing="6">
+												<views:PlatformIcon IconPath="{Binding PlatformIconPath}" VerticalAlignment="Center"/>
+												<TextBlock Text="{Binding PlatformName}"
+														   FontSize="12" FontWeight="SemiBold"
+														   VerticalAlignment="Center"/>
+											</StackPanel>
+										</Border>
+									</DataTemplate>
+								</ItemsControl.ItemTemplate>
+							</ItemsControl>
+							<TextBlock Text="Платформ немає" Opacity="0.5"
+									   IsVisible="{Binding !HasPlatforms}"/>
+
+							<TextBlock Text="Опис" FontSize="14" FontWeight="SemiBold" Margin="0,12,0,0"/>
+							<Border Height="1" Background="{DynamicResource SidebarBorder}"/>
+							<TextBlock Text="{Binding Description}"
+									   IsVisible="{Binding HasDescription}"
+									   TextWrapping="Wrap" LineHeight="22" Opacity="0.85"/>
+							<TextBlock Text="Опис відсутній"
+									   IsVisible="{Binding !HasDescription}" Opacity="0.5"/>
+						</StackPanel>
+
+					</StackPanel>
+				</ScrollViewer>
+			</Grid>
+
+			<!-- Sessions tab -->
+			<Panel Grid.Row="1" IsVisible="{Binding IsSessionsTab}">
+				<views:GameSessionsTabView DataContext="{Binding Sessions}"/>
+			</Panel>
+
+			<!-- Goals tab -->
+			<Panel Grid.Row="1" IsVisible="{Binding IsGoalsTab}">
+				<views:GameGoalsTabView DataContext="{Binding Goals}"/>
+			</Panel>
+
+			<!-- DLC tab -->
+			<Panel Grid.Row="1" IsVisible="{Binding IsDlcTab}">
+				<views:GameDlcTabView DataContext="{Binding Dlc}"/>
+			</Panel>
+
+		</Grid>
+	</Grid>
+</UserControl>
