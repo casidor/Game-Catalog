@@ -486,6 +486,28 @@ SELECT ps.play_session_id, ps.game_id, g.game_title, g.is_archived, ps.start_tim
 FROM PlaySession ps
 JOIN Game g ON g.game_id = ps.game_id;
 
+CREATE VIEW v_play_session_day AS
+WITH RECURSIVE chunk (play_session_id, game_id, entry_method, start_time, end_time, chunk_start, chunk_end) AS (
+    SELECT play_session_id, game_id, entry_method, start_time, end_time,
+           start_time,
+           MIN(end_time, date(start_time, '+1 day') || ' 00:00:00')
+    FROM PlaySession
+    WHERE end_time IS NOT NULL
+    UNION ALL
+    SELECT play_session_id, game_id, entry_method, start_time, end_time,
+           chunk_end,
+           MIN(end_time, date(chunk_end, '+1 day') || ' 00:00:00')
+    FROM chunk
+    WHERE chunk_end < end_time
+)
+SELECT c.play_session_id, c.game_id, g.game_title, g.is_archived, c.entry_method,
+       c.start_time, c.end_time,
+       date(c.chunk_start) AS activity_date,
+       c.chunk_start, c.chunk_end,
+       CAST(strftime('%s', c.chunk_end) AS INTEGER) - CAST(strftime('%s', c.chunk_start) AS INTEGER) AS duration_seconds
+FROM chunk c
+JOIN Game g ON g.game_id = c.game_id;
+
 CREATE VIEW v_goal AS
 SELECT gl.goal_id, gl.game_id, g.game_title, g.is_archived,
        gl.goal_name, gl.goal_description, gl.goal_status,
