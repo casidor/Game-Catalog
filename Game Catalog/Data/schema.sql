@@ -90,7 +90,7 @@ CREATE TABLE Game (
         AND instr(icon_path, '..') = 0 AND instr(icon_path, char(92)) = 0)),
     CHECK (datetime(added_at) IS added_at),
     CHECK (parent_game_id IS NULL OR parent_game_id != game_id),
-    CHECK (game_status IN ('Planned', 'Playing', 'Completed', 'Abandoned')),
+    CHECK (game_status IN ('Planned', 'Playing', 'OnHold', 'Completed', 'Abandoned')),
     CHECK (personal_rating IS NULL OR personal_rating BETWEEN 1 AND 10),
     CHECK (size_gb IS NULL OR size_gb >= 0),
     CHECK (size_gb IS NULL OR install_path IS NOT NULL OR executable_path IS NOT NULL),
