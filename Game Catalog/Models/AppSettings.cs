@@ -10,5 +10,8 @@
 
         /// <summary>True when the navigation sidebar shows captions next to the icons.</summary>
         public bool SidebarExpanded { get; set; }
+
+        /// <summary>Scale of the interface: 1 is 100 %.</summary>
+        public double UiScale { get; set; } = 1.0;
     }
 }

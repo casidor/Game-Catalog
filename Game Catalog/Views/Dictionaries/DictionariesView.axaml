@@ -8,7 +8,7 @@
 	<Grid RowDefinitions="Auto,*">
 
 		<!-- Top bar: title with adding, then search and tabs; adding and search act on the selected tab -->
-		<Border Grid.Row="0" Padding="16,12" Margin="{StaticResource CaptionButtonsInset}">
+		<Border Grid.Row="0" Padding="16,12" Margin="{DynamicResource CaptionButtonsInset}">
 			<Grid ColumnDefinitions="Auto,*,Auto">
 				<StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
 					<TextBlock Text="Довідники"

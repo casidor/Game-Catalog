@@ -26,6 +26,7 @@ namespace Game_Catalog
                 Db.Configure();
                 Dialogs.Current = new DialogService();
                 SettingsService.Load();
+                UiScale.Apply(SettingsService.Current.UiScale);
                 Application.Current!.RequestedThemeVariant =
                     SettingsService.Current.Theme == "Light"
                         ? ThemeVariant.Light

@@ -29,10 +29,24 @@ namespace Game_Catalog.Views
         private QueryEditorWindow? _queryWindow;
 #endif
 
+        /// <summary>Minimum size from XAML at 100 %, scaled together with the interface.</summary>
+        private readonly double _baseMinWidth;
+        private readonly double _baseMinHeight;
+
         /// <summary>Initializes the window and loads XAML.</summary>
         public MainWindow()
         {
             InitializeComponent();
+            _baseMinWidth = MinWidth;
+            _baseMinHeight = MinHeight;
+            ApplyScaledMinSize();
+        }
+
+        /// <summary>The content is scaled, so the window needs a proportionally larger minimum to fit it.</summary>
+        private void ApplyScaledMinSize()
+        {
+            MinWidth = _baseMinWidth * UiScale.Current;
+            MinHeight = _baseMinHeight * UiScale.Current;
         }
 
         /// <summary>Loads saved data and enables auto-save when the window first appears.</summary>
@@ -41,6 +55,7 @@ namespace Game_Catalog.Views
             base.OnLoaded(e);
 
             SettingsService.SaveFailed += OnSettingsSaveFailed;
+            UiScale.Changed += ApplyScaledMinSize;
             if (!SettingsService.LoadSucceeded && File.Exists(Db.DefaultPath))
                 _ = ConfirmationWindow.ShowAlertAsync(this,
                     "Помилка налаштувань",
@@ -84,6 +99,7 @@ namespace Game_Catalog.Views
         {
             base.OnUnloaded(e);
             SettingsService.SaveFailed -= OnSettingsSaveFailed;
+            UiScale.Changed -= ApplyScaledMinSize;
         }
 
         /// <summary>Displays an alert when a settings save operation fails.</summary>

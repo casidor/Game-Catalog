@@ -14,7 +14,7 @@
 	<Grid RowDefinitions="Auto,*">
 
 		<!-- Top bar: title on the left, tabs on the right -->
-		<Border Grid.Row="0" Padding="16,12" Margin="{StaticResource CaptionButtonsInset}">
+		<Border Grid.Row="0" Padding="16,12" Margin="{DynamicResource CaptionButtonsInset}">
 			<Grid ColumnDefinitions="*,Auto">
 				<TextBlock Grid.Column="0" Text="Налаштування"
 						   FontSize="20" FontWeight="Bold"
@@ -42,6 +42,14 @@
 				<ComboBox ItemsSource="{Binding Themes}"
 						  SelectedItem="{Binding SelectedTheme}"
 						  HorizontalAlignment="Stretch"/>
+			</StackPanel>
+			<StackPanel Spacing="8">
+				<TextBlock Classes="sectionCaption" Text="Масштаб інтерфейсу"/>
+				<ComboBox ItemsSource="{Binding ScaleOptions}"
+						  SelectedItem="{Binding SelectedScale}"
+						  HorizontalAlignment="Stretch"/>
+				<TextBlock Text="Також Ctrl+= / Ctrl+− / Ctrl+0"
+						   FontSize="12" Opacity="0.6"/>
 			</StackPanel>
 		</StackPanel>
 

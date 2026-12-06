@@ -6,8 +6,7 @@
 		x:Class="Game_Catalog.Views.AddTagWindow"
 		x:DataType="vm:AddTagViewModel"
 		Title="{Binding WindowTitle}"
-		Width="450"
-		SizeToContent="Height"
+		SizeToContent="WidthAndHeight"
 		WindowStartupLocation="CenterOwner"
 		CanResize="False">
 
@@ -48,68 +47,73 @@
 		</Style>
 	</Window.Styles>
 
-	<StackPanel Spacing="12" Margin="24">
+	<!-- The interface scale chosen in the settings -->
+	<LayoutTransformControl LayoutTransform="{DynamicResource UiScaleTransform}">
+		<Panel Width="450">
+			<StackPanel Spacing="12" Margin="24">
 
-		<TextBlock Text="Назва тегу"/>
-		<TextBox Text="{Binding TagName}"
-				 PlaceholderText="Введіть назву..."/>
+				<TextBlock Text="Назва тегу"/>
+				<TextBox Text="{Binding TagName}"
+						 PlaceholderText="Введіть назву..."/>
 
-		<TextBlock Text="{Binding SelectedColor.Name, StringFormat='Колір: {0}'}"/>
+				<TextBlock Text="{Binding SelectedColor.Name, StringFormat='Колір: {0}'}"/>
 
-		<!-- Palette: no color + 17 colors, 6 per row -->
-		<ListBox Classes="swatches"
-				 ItemsSource="{Binding Options}"
-				 SelectedItem="{Binding SelectedColor}"
-				 Width="252"
-				 Padding="0"
-				 BorderThickness="0"
-				 Background="Transparent"
-				 HorizontalAlignment="Left"
-				 ScrollViewer.VerticalScrollBarVisibility="Disabled"
-				 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-			<ListBox.ItemsPanel>
-				<ItemsPanelTemplate>
-					<UniformGrid Columns="6"/>
-				</ItemsPanelTemplate>
-			</ListBox.ItemsPanel>
-			<ListBox.ItemTemplate>
-				<DataTemplate x:DataType="models:TagColor">
-					<Panel Width="32" Height="32" ToolTip.Tip="{Binding Name}">
+				<!-- Palette: no color + 17 colors, 6 per row -->
+				<ListBox Classes="swatches"
+						 ItemsSource="{Binding Options}"
+						 SelectedItem="{Binding SelectedColor}"
+						 Width="252"
+						 Padding="0"
+						 BorderThickness="0"
+						 Background="Transparent"
+						 HorizontalAlignment="Left"
+						 ScrollViewer.VerticalScrollBarVisibility="Disabled"
+						 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+					<ListBox.ItemsPanel>
+						<ItemsPanelTemplate>
+							<UniformGrid Columns="6"/>
+						</ItemsPanelTemplate>
+					</ListBox.ItemsPanel>
+					<ListBox.ItemTemplate>
+						<DataTemplate x:DataType="models:TagColor">
+							<Panel Width="32" Height="32" ToolTip.Tip="{Binding Name}">
 
-						<!-- Colored swatch -->
-						<Border Classes="swatch" CornerRadius="6"
-								Background="{Binding Key, Converter={x:Static conv:TagColorConverter.Instance}}"
-								IsVisible="{Binding !IsNone}"/>
+								<!-- Colored swatch -->
+								<Border Classes="swatch" CornerRadius="6"
+										Background="{Binding Key, Converter={x:Static conv:TagColorConverter.Instance}}"
+										IsVisible="{Binding !IsNone}"/>
 
-						<!-- No color swatch: neutral square with a diagonal line -->
-						<Border Classes="swatch" CornerRadius="6"
-								Background="{DynamicResource CardBackground}"
-								BorderBrush="{DynamicResource SidebarBorder}"
-								BorderThickness="1"
-								IsVisible="{Binding IsNone}">
-							<Line StartPoint="7,7" EndPoint="25,25"
-								  Stroke="Gray" StrokeThickness="1.5"/>
-						</Border>
+								<!-- No color swatch: neutral square with a diagonal line -->
+								<Border Classes="swatch" CornerRadius="6"
+										Background="{DynamicResource CardBackground}"
+										BorderBrush="{DynamicResource SidebarBorder}"
+										BorderThickness="1"
+										IsVisible="{Binding IsNone}">
+									<Line StartPoint="7,7" EndPoint="25,25"
+										  Stroke="Gray" StrokeThickness="1.5"/>
+								</Border>
 
-						<!-- Check mark of the selected swatch -->
-						<TextBlock Text="✓"
-								   FontSize="16" FontWeight="Bold"
-								   HorizontalAlignment="Center" VerticalAlignment="Center"
-								   IsHitTestVisible="False"
-								   Foreground="{Binding Key, Converter={x:Static conv:TagCheckBrushConverter.Instance}}"
-								   IsVisible="{Binding $parent[ListBoxItem].IsSelected}"/>
-					</Panel>
-				</DataTemplate>
-			</ListBox.ItemTemplate>
-		</ListBox>
+								<!-- Check mark of the selected swatch -->
+								<TextBlock Text="✓"
+										   FontSize="16" FontWeight="Bold"
+										   HorizontalAlignment="Center" VerticalAlignment="Center"
+										   IsHitTestVisible="False"
+										   Foreground="{Binding Key, Converter={x:Static conv:TagCheckBrushConverter.Instance}}"
+										   IsVisible="{Binding $parent[ListBoxItem].IsSelected}"/>
+							</Panel>
+						</DataTemplate>
+					</ListBox.ItemTemplate>
+				</ListBox>
 
-		<StackPanel Orientation="Horizontal"
-					Spacing="8"
-					HorizontalAlignment="Right"
-					Margin="0,8,0,0">
-			<Button Content="Скасувати" Command="{Binding CancelCommand}"/>
-			<Button Content="Зберегти" Command="{Binding ConfirmCommand}"/>
-		</StackPanel>
+				<StackPanel Orientation="Horizontal"
+							Spacing="8"
+							HorizontalAlignment="Right"
+							Margin="0,8,0,0">
+					<Button Content="Скасувати" Command="{Binding CancelCommand}"/>
+					<Button Content="Зберегти" Command="{Binding ConfirmCommand}"/>
+				</StackPanel>
 
-	</StackPanel>
+			</StackPanel>
+		</Panel>
+	</LayoutTransformControl>
 </Window>

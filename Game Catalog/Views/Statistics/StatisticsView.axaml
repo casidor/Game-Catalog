@@ -106,7 +106,7 @@
 	<Grid RowDefinitions="Auto,*">
 
 		<!-- Top bar: title on the left, tabs on the right -->
-		<Border Grid.Row="0" Padding="16,12" Margin="{StaticResource CaptionButtonsInset}">
+		<Border Grid.Row="0" Padding="16,12" Margin="{DynamicResource CaptionButtonsInset}">
 			<Grid ColumnDefinitions="*,Auto">
 				<TextBlock Grid.Column="0" Text="Статистика"
 						   FontSize="20" FontWeight="Bold"

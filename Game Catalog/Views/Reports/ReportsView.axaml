@@ -27,7 +27,7 @@
 	<Grid RowDefinitions="Auto,*">
 
 		<!-- Top bar -->
-		<Border Grid.Row="0" Padding="16,12" Margin="{StaticResource CaptionButtonsInset}">
+		<Border Grid.Row="0" Padding="16,12" Margin="{DynamicResource CaptionButtonsInset}">
 			<TextBlock Text="Звіти" FontSize="20" FontWeight="Bold" VerticalAlignment="Center"/>
 		</Border>
 

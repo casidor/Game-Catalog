@@ -185,6 +185,18 @@ namespace Game_Catalog.ViewModels
         [RelayCommand]
         private void ToggleSidebar() => IsSidebarExpanded = !IsSidebarExpanded;
 
+        /// <summary> Makes the interface one scale step larger. </summary>
+        [RelayCommand]
+        private void ZoomIn() => UiScale.StepUp();
+
+        /// <summary> Makes the interface one scale step smaller. </summary>
+        [RelayCommand]
+        private void ZoomOut() => UiScale.StepDown();
+
+        /// <summary> Returns the interface to 100 %. </summary>
+        [RelayCommand]
+        private void ZoomReset() => UiScale.Reset();
+
         /// <summary> Switches between the dark and the light theme. The settings page applies and saves it. </summary>
         [RelayCommand]
         private void ToggleTheme() =>
