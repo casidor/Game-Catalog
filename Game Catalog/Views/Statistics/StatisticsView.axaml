@@ -1,10 +1,38 @@
 <UserControl xmlns="https://github.com/avaloniaui"
 			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 			 xmlns:vm="using:Game_Catalog.ViewModels"
+			 xmlns:models="using:Game_Catalog.Models"
 			 xmlns:conv="using:Game_Catalog.Converters"
 			 xmlns:views="using:Game_Catalog.Views"
 			 x:Class="Game_Catalog.Views.StatisticsView"
 			 x:DataType="vm:StatisticsViewModel">
+
+	<UserControl.Resources>
+		<!-- Body of a longest session card: cover, duration, game and start; shared by the card and the tied ones -->
+		<DataTemplate x:Key="LongestSessionBody" x:DataType="models:LongestSession">
+			<Grid ColumnDefinitions="Auto,*">
+				<Border Grid.Column="0" Width="60" Height="80" CornerRadius="4"
+						ClipToBounds="True"
+						Background="{DynamicResource SidebarBackground}">
+					<Panel>
+						<TextBlock Text="🎮" FontSize="24" Opacity="0.5"
+								   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+						<Image Source="{Binding CoverImagePath, Converter={x:Static conv:PathToBitmapConverter.Instance}, ConverterParameter=160}"
+							   Stretch="UniformToFill"/>
+					</Panel>
+				</Border>
+				<StackPanel Grid.Column="1" Spacing="4" Margin="12,0,0,0"
+							VerticalAlignment="Center">
+					<TextBlock Text="{Binding DurationSeconds, Converter={x:Static conv:DurationConverter.Instance}}"
+							   FontSize="18" FontWeight="SemiBold"/>
+					<TextBlock Text="{Binding GameTitle}"
+							   TextTrimming="CharacterEllipsis"/>
+					<TextBlock Text="{Binding StartTime, StringFormat='dd.MM.yy, HH:mm'}"
+							   FontSize="12" Opacity="0.6"/>
+				</StackPanel>
+			</Grid>
+		</DataTemplate>
+	</UserControl.Resources>
 
 	<UserControl.Styles>
 		<!-- Summary card of the overview column -->
@@ -24,16 +52,47 @@
 			<Setter Property="HorizontalAlignment" Value="Center"/>
 		</Style>
 
-		<!-- Clickable card: looks like a summary card, opens the game on click -->
-		<Style Selector="Button.statCard">
-			<Setter Property="Background" Value="{DynamicResource CardBackground}"/>
-			<Setter Property="CornerRadius" Value="8"/>
-			<Setter Property="Padding" Value="16,14"/>
+		<!-- Row of a session inside a card: transparent, highlighted on hover, opens the game on click -->
+		<Style Selector="Button.sessionRow">
+			<Setter Property="Background" Value="Transparent"/>
+			<Setter Property="CornerRadius" Value="6"/>
+			<Setter Property="Padding" Value="8"/>
 			<Setter Property="HorizontalAlignment" Value="Stretch"/>
 			<Setter Property="HorizontalContentAlignment" Value="Stretch"/>
 		</Style>
-		<Style Selector="Button.statCard:pressed">
+		<Style Selector="Button.sessionRow:pressed">
 			<Setter Property="RenderTransform" Value="none"/>
+		</Style>
+
+		<!-- Flat toggle at the bottom of the longest session card that slides out the tied sessions -->
+		<Style Selector="ToggleButton.moreToggle">
+			<Setter Property="Background" Value="Transparent"/>
+			<Setter Property="CornerRadius" Value="6"/>
+			<Setter Property="Padding" Value="8,4"/>
+			<Setter Property="HorizontalAlignment" Value="Stretch"/>
+			<Setter Property="HorizontalContentAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="ToggleButton.moreToggle:checked /template/ ContentPresenter#PART_ContentPresenter">
+			<Setter Property="Background" Value="Transparent"/>
+			<Setter Property="Foreground" Value="{DynamicResource ToggleButtonForeground}"/>
+		</Style>
+		<Style Selector="ToggleButton.moreToggle:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+			<Setter Property="Background" Value="{DynamicResource ToggleButtonBackgroundPointerOver}"/>
+		</Style>
+		<Style Selector="ToggleButton.moreToggle:pressed">
+			<Setter Property="RenderTransform" Value="none"/>
+		</Style>
+		<Style Selector="ToggleButton.moreToggle TextBlock.whenExpanded">
+			<Setter Property="IsVisible" Value="False"/>
+		</Style>
+		<Style Selector="ToggleButton.moreToggle:checked TextBlock.whenExpanded">
+			<Setter Property="IsVisible" Value="True"/>
+		</Style>
+		<Style Selector="ToggleButton.moreToggle:checked TextBlock.whenCollapsed">
+			<Setter Property="IsVisible" Value="False"/>
+		</Style>
+		<Style Selector="ToggleButton.moreToggle:checked TextBlock.chevron">
+			<Setter Property="RenderTransform" Value="rotate(180deg)"/>
 		</Style>
 
 		<!-- Statistic tables: fixed order from the query, one row at a time, no page margin -->
@@ -107,36 +166,55 @@
 						</StackPanel>
 					</Border>
 
-					<!-- Longest session: opens its game on click -->
-					<Button Classes="statCard" Margin="0,2,0,0"
-							Command="{Binding OpenLongestSessionGameCommand}"
-							IsVisible="{Binding HasLongestSession}"
-							ToolTip.Tip="Відкрити гру">
-						<StackPanel Spacing="10">
+					<!-- Longest sessions: one card; every session row opens its game.
+						 On a tie the other sessions of the same duration slide out inside the same card. -->
+					<Border Classes="statCard" Margin="0,2,0,0" Padding="8,14,8,8"
+							IsVisible="{Binding HasLongestSession}">
+						<StackPanel Spacing="6">
 							<TextBlock Classes="statCaption" Text="🏆  Найдовша сесія"/>
-							<Grid ColumnDefinitions="Auto,*">
-								<Border Grid.Column="0" Width="60" Height="80" CornerRadius="4"
-										ClipToBounds="True"
-										Background="{DynamicResource SidebarBackground}">
-									<Panel>
-										<TextBlock Text="🎮" FontSize="24" Opacity="0.5"
-												   HorizontalAlignment="Center" VerticalAlignment="Center"/>
-										<Image Source="{Binding LongestSession.CoverImagePath, Converter={x:Static conv:PathToBitmapConverter.Instance}, ConverterParameter=160}"
-											   Stretch="UniformToFill"/>
-									</Panel>
-								</Border>
-								<StackPanel Grid.Column="1" Spacing="4" Margin="12,0,0,0"
-											VerticalAlignment="Center">
-									<TextBlock Text="{Binding LongestSession.DurationSeconds, Converter={x:Static conv:DurationConverter.Instance}}"
-											   FontSize="18" FontWeight="SemiBold"/>
-									<TextBlock Text="{Binding LongestSession.GameTitle}"
-											   TextTrimming="CharacterEllipsis"/>
-									<TextBlock Text="{Binding LongestStartText}"
-											   FontSize="12" Opacity="0.6"/>
+
+							<Button Classes="sessionRow"
+									Command="{Binding OpenLongestSessionGameCommand}"
+									CommandParameter="{Binding LongestSession}"
+									ToolTip.Tip="Відкрити гру">
+								<ContentControl Content="{Binding LongestSession}"
+												ContentTemplate="{StaticResource LongestSessionBody}"/>
+							</Button>
+
+							<ItemsControl ItemsSource="{Binding OtherLongestSessions}"
+										  IsVisible="{Binding !!#MoreLongest.IsChecked}">
+								<ItemsControl.ItemTemplate>
+									<DataTemplate x:DataType="models:LongestSession">
+										<StackPanel Spacing="6">
+											<Border Height="1" Margin="8,0" Background="{DynamicResource SidebarBorder}"/>
+											<Button Classes="sessionRow"
+													Command="{Binding $parent[UserControl].((vm:StatisticsViewModel)DataContext).OpenLongestSessionGameCommand}"
+													CommandParameter="{Binding}"
+													ToolTip.Tip="Відкрити гру">
+												<ContentControl Content="{Binding}"
+																ContentTemplate="{StaticResource LongestSessionBody}"/>
+											</Button>
+										</StackPanel>
+									</DataTemplate>
+								</ItemsControl.ItemTemplate>
+							</ItemsControl>
+
+							<ToggleButton x:Name="MoreLongest" Classes="moreToggle"
+										  IsVisible="{Binding HasOtherLongestSessions}">
+								<StackPanel Orientation="Horizontal" Spacing="6">
+									<TextBlock Classes="whenCollapsed" Text="{Binding OtherLongestHeader}"
+											   FontSize="12" Opacity="0.7" TextWrapping="Wrap"
+											   VerticalAlignment="Center"/>
+									<TextBlock Classes="whenExpanded" Text="Згорнути"
+											   FontSize="12" Opacity="0.7"
+											   VerticalAlignment="Center"/>
+									<TextBlock Classes="chevron" Text="▾" FontSize="12" Opacity="0.7"
+											   VerticalAlignment="Center"
+											   RenderTransformOrigin="50%,50%"/>
 								</StackPanel>
-							</Grid>
+							</ToggleButton>
 						</StackPanel>
-					</Button>
+					</Border>
 
 					<!-- Longest session when there are no finished sessions -->
 					<Border Classes="statCard" Margin="0,2,0,0"

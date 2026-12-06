@@ -60,26 +60,32 @@ namespace Game_Catalog.Data.Repositories
             });
 
         /// <summary>
-        /// Returns the longest finished session, or null when there is none.
-        /// Ties are broken by the earlier start, then by the game title;
-        /// the session id is the last key, so the result is always the same.
+        /// Returns the longest finished sessions: all of them when several share the longest duration,
+        /// an empty list when there is no finished session. RANK gives tied sessions the same place,
+        /// so place 1 holds every session of the maximum duration. They are ordered by the earlier start,
+        /// then by the game title; the session id is the last key, so the order is always the same.
         /// </summary>
-        public static LongestSession? GetLongestSession() =>
+        public static List<LongestSession> GetLongestSessions() =>
             Db.Run("Не вдалося завантажити найдовшу сесію", () =>
             {
                 using var connection = Db.Open();
-                return connection.QuerySingleOrDefault<LongestSession>(@"
-                    SELECT s.game_id, g.game_title, g.cover_image_path, s.start_time, s.duration_seconds
-                    FROM PlaySession s
-                    JOIN Game g ON g.game_id = s.game_id
-                    WHERE g.is_archived = 0
-                      AND g.parent_game_id IS NULL
-                      AND s.duration_seconds IS NOT NULL
-                    ORDER BY s.duration_seconds DESC,
-                             s.start_time ASC,
-                             g.game_title COLLATE UKR_NOCASE ASC,
-                             s.play_session_id ASC
-                    LIMIT 1");
+                return connection.Query<LongestSession>(@"
+                    WITH ranked AS (
+                        SELECT s.play_session_id, s.game_id, g.game_title, g.cover_image_path,
+                               s.start_time, s.duration_seconds,
+                               RANK() OVER (ORDER BY s.duration_seconds DESC) AS place
+                        FROM PlaySession s
+                        JOIN Game g ON g.game_id = s.game_id
+                        WHERE g.is_archived = 0
+                          AND g.parent_game_id IS NULL
+                          AND s.duration_seconds IS NOT NULL
+                    )
+                    SELECT game_id, game_title, cover_image_path, start_time, duration_seconds
+                    FROM ranked
+                    WHERE place = 1
+                    ORDER BY start_time ASC,
+                             game_title COLLATE UKR_NOCASE ASC,
+                             play_session_id ASC").AsList();
             });
 
         /// <summary>

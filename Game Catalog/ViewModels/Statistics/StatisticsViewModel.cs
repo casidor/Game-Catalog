@@ -5,7 +5,7 @@ using Game_Catalog.Models;
 using Game_Catalog.Services;
 using System;
 using System.Collections.Generic;
-using System.Globalization;
+using System.Linq;
 using System.Threading.Tasks;
 using DatabaseException = Game_Catalog.Data.DatabaseException;
 
@@ -64,17 +64,43 @@ namespace Game_Catalog.ViewModels
 
         // Longest session
 
-        /// <summary> The longest finished session, or null when there is none. </summary>
+        /// <summary> All finished sessions of the longest duration; several when they tie. </summary>
         [ObservableProperty]
-        [NotifyPropertyChangedFor(nameof(HasLongestSession), nameof(LongestStartText))]
-        private LongestSession? _longestSession;
+        [NotifyPropertyChangedFor(nameof(LongestSession), nameof(HasLongestSession),
+            nameof(OtherLongestSessions), nameof(HasOtherLongestSessions), nameof(OtherLongestHeader))]
+        private List<LongestSession> _longestSessions = new();
+
+        /// <summary> The first of the longest sessions, shown on the card; null when there is none. </summary>
+        public LongestSession? LongestSession => LongestSessions.FirstOrDefault();
 
         /// <summary> True when there is at least one finished session. </summary>
         public bool HasLongestSession => LongestSession != null;
 
-        /// <summary> Start of the longest session as a short date and time. </summary>
-        public string? LongestStartText =>
-            LongestSession?.StartTime.ToString("dd.MM.yy, HH:mm", CultureInfo.InvariantCulture);
+        /// <summary> The other sessions of the same duration, listed under the card. </summary>
+        public List<LongestSession> OtherLongestSessions => LongestSessions.Skip(1).ToList();
+
+        public bool HasOtherLongestSessions => LongestSessions.Count > 1;
+
+        /// <summary> Header of the list of the other sessions, e.g. "Ще 2 сесії з такою ж тривалістю". </summary>
+        public string OtherLongestHeader
+        {
+            get
+            {
+                int count = LongestSessions.Count - 1;
+                return $"Ще {count} {SessionsWord(count)} з такою ж тривалістю";
+            }
+        }
+
+        /// <summary> The word "сесія" agreeing with the number: 1 сесія, 2 сесії, 5 сесій. </summary>
+        private static string SessionsWord(int count)
+        {
+            int lastTwo = count % 100;
+            int last = count % 10;
+            if (last == 1 && lastTwo != 11) return "сесія";
+            if (last is >= 2 and <= 4 && lastTwo is not (>= 12 and <= 14)) return "сесії";
+            return "сесій";
+        }
+
 
         // Games by play time
 
@@ -148,7 +174,7 @@ namespace Game_Catalog.ViewModels
             try
             {
                 Summary = StatisticsRepository.GetLibrarySummary();
-                LongestSession = StatisticsRepository.GetLongestSession();
+                LongestSessions = StatisticsRepository.GetLongestSessions();
                 GamesByPlayTime = StatisticsRepository.GetGamesByPlayTime();
                 StudioStats = StatisticsRepository.GetStudioStats();
                 GenreStats = StatisticsRepository.GetGenreStats();
@@ -157,7 +183,7 @@ namespace Game_Catalog.ViewModels
             catch (DatabaseException ex)
             {
                 Summary = null;
-                LongestSession = null;
+                LongestSessions = new();
                 GamesByPlayTime = new();
                 StudioStats = new();
                 GenreStats = new();
@@ -209,11 +235,11 @@ namespace Game_Catalog.ViewModels
                 GameSelected?.Invoke(row.GameId);
         }
 
-        /// <summary> Opens the game of the longest session. </summary>
+        /// <summary> Opens the game of one of the longest sessions: the card or a row of the list under it. </summary>
         [RelayCommand]
-        private void OpenLongestSessionGame()
+        private void OpenLongestSessionGame(LongestSession? session)
         {
-            if (LongestSession is { } session)
+            if (session != null)
                 GameSelected?.Invoke(session.GameId);
         }
 
