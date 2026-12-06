@@ -12,7 +12,7 @@ namespace Game_Catalog.Data.Repositories
     /// </summary>
     public static class StatisticsRepository
     {
-        private const string DateFormat = "yyyy-MM-dd HH:mm:ss";
+        private const string DateFormat = "yyyy-MM-dd";
 
         /// <summary> A game kept in the library longer than this many days without any session is forgotten. </summary>
         private const int ForgottenAfterDays = 14;
@@ -143,32 +143,31 @@ namespace Game_Catalog.Data.Repositories
 
         /// <summary>
         /// Returns play activity by day for the period from <paramref name="from"/> to <paramref name="to"/>, both days included,
-        /// newest day first. Only finished sessions count; a session belongs to the day it started on; days without sessions are left out.
+        /// newest day first. Only finished sessions count; a session that goes past midnight counts in every day it covers,
+        /// with the part of it that falls on that day; days without sessions are left out.
         /// </summary>
         public static List<DailyActivity> GetDailyActivity(DateTime from, DateTime to) =>
             Db.Run("Не вдалося завантажити активність за період", () =>
             {
                 using var connection = Db.Open();
-                // The period is a half-open interval [from, the day after to): start_time is compared as it is,
-                // so the index on it can be used, and the whole last day is included.
-                // Text dates in the yyyy-MM-dd HH:mm:ss format compare in chronological order.
+                // v_play_session_day splits every finished session into pieces at midnight, one piece per day,
+                // so a day gets only the time actually played on it. A session has at most one piece a day,
+                // so counting the pieces of a day counts its sessions. DLC cannot have sessions, so no DLC check is needed.
+                // Text dates in the yyyy-MM-dd format compare in chronological order.
                 return connection.Query<DailyActivity>(@"
-                    SELECT date(s.start_time)      AS activity_date,
-                           COUNT(*)                AS session_count,
-                           SUM(s.duration_seconds) AS total_seconds
-                    FROM PlaySession s
-                    JOIN Game g ON g.game_id = s.game_id
-                    WHERE g.is_archived = 0
-                      AND g.parent_game_id IS NULL
-                      AND s.duration_seconds IS NOT NULL
-                      AND s.start_time >= @From
-                      AND s.start_time <  @ToExclusive
-                    GROUP BY date(s.start_time)
+                    SELECT activity_date,
+                           COUNT(*)              AS session_count,
+                           SUM(duration_seconds) AS total_seconds
+                    FROM v_play_session_day
+                    WHERE is_archived = 0
+                      AND activity_date >= @From
+                      AND activity_date <= @To
+                    GROUP BY activity_date
                     ORDER BY activity_date DESC",
                     new
                     {
-                        From = from.Date.ToString(DateFormat, CultureInfo.InvariantCulture),
-                        ToExclusive = to.Date.AddDays(1).ToString(DateFormat, CultureInfo.InvariantCulture)
+                        From = from.ToString(DateFormat, CultureInfo.InvariantCulture),
+                        To = to.ToString(DateFormat, CultureInfo.InvariantCulture)
                     }).AsList();
             });
 
