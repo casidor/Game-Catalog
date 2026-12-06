@@ -7,7 +7,10 @@ using System.Globalization;
 
 namespace Game_Catalog.Services
 {
-    /// <summary> PDF report "Activity for a period": the finished sessions of the period, grouped by day. </summary>
+    /// <summary>
+    /// PDF report "Activity for a period": the finished sessions of the period, grouped by day.
+    /// A session that goes past midnight is shown in every day it covers, with the part played on that day.
+    /// </summary>
     public static class ActivityReport
     {
         /// <summary> Title of the report, also used for the suggested file name. </summary>
@@ -31,7 +34,7 @@ namespace Game_Catalog.Services
             r => $"{Plural.Count(r.DaySessionCount, "сесія", "сесії", "сесій")} · {DurationText(r.DayTotalSeconds)}");
 
         /// <summary> Creates the report document for the period from its rows. </summary>
-        /// <param name="rows"> Sessions of the period in chronological order, with the totals counted by the database. </param>
+        /// <param name="rows"> Sessions of the period, split by day, in chronological order, with the totals counted by the database. </param>
         /// <param name="from"> First day of the period. </param>
         /// <param name="to"> Last day of the period. </param>
         public static Document Create(IReadOnlyList<ActivityReportRow> rows, DateTime from, DateTime to)
