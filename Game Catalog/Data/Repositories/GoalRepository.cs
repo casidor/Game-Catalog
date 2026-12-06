@@ -142,6 +142,16 @@ namespace Game_Catalog.Data.Repositories
                         new { goalId }, tx);
             });
 
+        /// <summary> Returns the ids of the active goals of the game, overdue ones included. </summary>
+        public static List<int> GetActiveIds(int gameId) =>
+            Db.Run("Не вдалося завантажити цілі гри", () =>
+            {
+                using var connection = Db.Open();
+                return connection.Query<int>(
+                    "SELECT goal_id FROM Goal WHERE game_id = @gameId AND goal_status = 'Active'",
+                    new { gameId }).AsList();
+            });
+
         /// <summary> Cancels the goals, all or none. Only active goals change (overdue ones included). </summary>
         public static void Cancel(IReadOnlyCollection<int> goalIds) =>
             Db.InTransaction("Не вдалося скасувати цілі", (connection, tx) =>

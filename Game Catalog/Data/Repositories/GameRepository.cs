@@ -124,6 +124,15 @@ namespace Game_Catalog.Data.Repositories
                 return game;
             });
 
+        /// <summary> Changes only the status of the game. </summary>
+        public static void SetStatus(int gameId, GameStatus status) =>
+            Db.Run("Не вдалося змінити статус гри", () =>
+            {
+                using var connection = Db.Open();
+                connection.Execute("UPDATE Game SET game_status = @status WHERE game_id = @gameId",
+                    new { gameId, status = status.ToString() });
+            });
+
         /// <summary>
         /// Returns the DLC of the game, oldest first, then by title; DLC without a year go last.
         /// DLC have no genres, platforms or tags of their own, so links are not loaded.

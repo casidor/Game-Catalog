@@ -622,6 +622,10 @@ namespace Game_Catalog.ViewModels
 
             await SaveImagesAsync(game);
 
+            // Marked as abandoned now: its active goals will hardly be reached
+            if (_source != null && _source.GameStatus != GameStatus.Abandoned && game.GameStatus == GameStatus.Abandoned)
+                await GameStatusRules.OfferCancelGoalsAsync(game.GameId);
+
             SavedGame = game;
             CloseRequested?.Invoke();
         }

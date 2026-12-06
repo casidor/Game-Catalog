@@ -296,6 +296,7 @@ namespace Game_Catalog.ViewModels
                 return;
             }
 
+            await GameStatusRules.OfferPlayingAsync(Game.GameId);
             await AfterSessionChangeAsync();
         }
 

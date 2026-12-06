@@ -256,6 +256,10 @@ namespace Game_Catalog.ViewModels
                 return;
             }
 
+            // A newly entered session means the game is being played; editing an old one does not
+            if (_source == null)
+                await GameStatusRules.OfferPlayingAsync(session.GameId);
+
             SavedSession = session;
             CloseRequested?.Invoke();
         }
