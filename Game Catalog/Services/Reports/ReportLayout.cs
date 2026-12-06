@@ -230,8 +230,10 @@ namespace Game_Catalog.Services
                 .PaddingVertical(6).PaddingHorizontal(CellPadding)
                 .DefaultTextStyle(style => style.SemiBold().FontColor(HeaderTextColor));
 
+        // ShowEntire keeps the content of a cell on one page: a row that does not fit
+        // at the bottom of a page moves to the next one whole instead of being cut in two.
         private static IContainer BodyCell(IContainer container) =>
-            container.PaddingVertical(6).PaddingHorizontal(CellPadding);
+            container.ShowEntire().PaddingVertical(6).PaddingHorizontal(CellPadding);
 
         private static IContainer Align(IContainer container, ReportAlign align) => align switch
         {
