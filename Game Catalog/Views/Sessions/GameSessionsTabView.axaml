@@ -34,7 +34,7 @@
 		<StackPanel Grid.Row="0" Grid.RowSpan="2"
 					IsVisible="{Binding IsEmpty}"
 					HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16">
-			<TextBlock Text="Сесій для цієї гри ще немає"
+			<TextBlock Text="{Binding EmptyText}"
 					   Opacity="0.6" HorizontalAlignment="Center"/>
 			<Button Content="+ Записати першу сесію"
 					Command="{Binding AddCommand}"

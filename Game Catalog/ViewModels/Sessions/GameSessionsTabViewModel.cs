@@ -25,8 +25,19 @@ namespace Game_Catalog.ViewModels
         /// <summary> Total play time of the game, as calculated by the database for the game details. </summary>
         [ObservableProperty] private double _totalHours;
 
-        /// <summary> True when sessions can be added: the game is not archived. </summary>
-        public bool CanAdd => !Table.IsReadOnly;
+        /// <summary> True when the game comes out after the current year: it cannot have sessions yet. </summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(CanAdd), nameof(EmptyText))]
+        [NotifyCanExecuteChangedFor(nameof(AddCommand))]
+        private bool _isUnreleased;
+
+        /// <summary> True when sessions can be added: the game is not archived and has been released. </summary>
+        public bool CanAdd => !Table.IsReadOnly && !IsUnreleased;
+
+        /// <summary> Text of the empty tab: an unreleased game explains why there is nothing to record yet. </summary>
+        public string EmptyText => IsUnreleased
+            ? "Гра ще не вийшла: сесії можна буде записати після релізу"
+            : "Сесій для цієї гри ще немає";
 
         /// <summary> True when the game has no sessions at all. </summary>
         public bool IsEmpty => Table.Rows.Count == 0;
@@ -38,6 +49,7 @@ namespace Game_Catalog.ViewModels
         {
             _gameId = game.GameId;
             _totalHours = game.TotalHours;
+            _isUnreleased = game.IsUnreleased;
             Table = new SessionTableViewModel(
                 (sortField, descending) => SessionRepository.GetByGame(_gameId, sortField, descending),
                 isReadOnly: game.IsArchived);

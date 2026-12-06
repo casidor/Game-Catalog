@@ -42,6 +42,15 @@ namespace Game_Catalog.Models
         /// <summary> Release year. Null if unknown. </summary>
         public int? ReleaseYear { get; set; }
 
+        /// <summary>
+        /// True when the game comes out after the current year. Until then it can only be queued:
+        /// planned, without sessions and not installed (the database checks the same).
+        /// </summary>
+        public bool IsUnreleased => IsAfterCurrentYear(ReleaseYear);
+
+        /// <summary> True when the year is later than the current one; an unknown year is not. </summary>
+        public static bool IsAfterCurrentYear(int? year) => year > DateTime.Today.Year;
+
         /// <summary> Current playing status. </summary>
         public GameStatus GameStatus { get; set; } = GameStatus.Planned;
 

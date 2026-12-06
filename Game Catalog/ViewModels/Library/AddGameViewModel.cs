@@ -44,6 +44,12 @@ namespace Game_Catalog.ViewModels
         [ObservableProperty]
         private GameStatus _status = GameStatus.Planned;
 
+        /// <summary> True when the entered release year is after the current one: the game can only be planned and not installed. </summary>
+        public bool IsUnreleased => Game.IsAfterCurrentYear(ReleaseYear.IntValue);
+
+        /// <summary> The status can be chosen only for a released game or one with an unknown year. </summary>
+        public bool IsStatusEditable => !IsUnreleased;
+
         /// <summary> Personal rating from 1 to 10. Empty if not rated. </summary>
         public NumericField PersonalRating { get; } = new(isInteger: true, 1, 10, "Оцінка");
 
@@ -207,6 +213,7 @@ namespace Game_Catalog.ViewModels
         public AddGameViewModel()
         {
             WindowTitle = "Додати гру";
+            ReleaseYear.Edited += (_, _) => OnReleaseYearEdited();
             ErrorsChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(SelectedStudio))
@@ -628,6 +635,18 @@ namespace Game_Catalog.ViewModels
 
             SavedGame = game;
             CloseRequested?.Invoke();
+        }
+
+        /// <summary>
+        /// A future release year leaves only the planned status, so the status is set to it right in the form,
+        /// where the player sees it together with the hint under the status.
+        /// </summary>
+        private void OnReleaseYearEdited()
+        {
+            OnPropertyChanged(nameof(IsUnreleased));
+            OnPropertyChanged(nameof(IsStatusEditable));
+            if (IsUnreleased)
+                Status = GameStatus.Planned;
         }
 
         /// <summary> Saving waits for the size measurement, so a half-measured size is never written. </summary>

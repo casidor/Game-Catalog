@@ -98,10 +98,15 @@ namespace Game_Catalog.ViewModels
         public bool IsPlaying => ActiveSession != null;
 
         /// <summary> "Play" is offered when the game has a launch file. </summary>
-        public bool ShowPlay => HasMainAction && !IsPlaying && Game.ExecutablePath.Length > 0;
+        public bool ShowPlay => HasMainAction && !IsPlaying && !Game.IsUnreleased && Game.ExecutablePath.Length > 0;
 
         /// <summary> Without a launch file the same place offers to start a session by hand. </summary>
-        public bool ShowStartSession => HasMainAction && !IsPlaying && Game.ExecutablePath.Length == 0;
+        public bool ShowStartSession => HasMainAction && !IsPlaying && !Game.IsUnreleased && Game.ExecutablePath.Length == 0;
+
+        /// <summary> An unreleased game cannot be played yet: the place of the main button says when it comes out. </summary>
+        public bool ShowUnreleased => HasMainAction && Game.IsUnreleased;
+
+        public string UnreleasedText => $"Виходить у {Game.ReleaseYear} році";
 
         /// <summary> Elapsed time of the running session as h:mm:ss, or empty if nothing is running. </summary>
         public string ElapsedText
@@ -197,6 +202,7 @@ namespace Game_Catalog.ViewModels
 
             Game = fresh;
             Sessions.TotalHours = fresh.TotalHours;
+            Sessions.IsUnreleased = fresh.IsUnreleased;
             RefreshAll();
             await LoadActiveSessionAsync();
         }

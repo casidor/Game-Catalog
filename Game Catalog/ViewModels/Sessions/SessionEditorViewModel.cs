@@ -150,8 +150,10 @@ namespace Game_Catalog.ViewModels
         {
             try
             {
+                // An unreleased game cannot have sessions yet, so it is not offered
                 foreach (var game in GameRepository.GetAll(new GameFilter { IsArchived = false }))
-                    Games.Add(game);
+                    if (!game.IsUnreleased)
+                        Games.Add(game);
             }
             catch (DatabaseException ex)
             {
@@ -182,6 +184,15 @@ namespace Game_Catalog.ViewModels
 
             Games.Clear();
             LoadGames();
+
+            // An unreleased game is saved but not offered here, so say why it is not picked
+            if (game.IsUnreleased)
+            {
+                await Dialogs.Current.AlertAsync("Гра ще не вийшла",
+                    $"Гру «{game.GameTitle}» додано, але вона виходить у {game.ReleaseYear} році, тому записати сесію для неї поки не можна.");
+                return;
+            }
+
             SelectedGame = Games.FirstOrDefault(g => g.GameId == game.GameId);
         }
 

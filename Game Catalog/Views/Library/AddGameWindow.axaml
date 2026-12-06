@@ -235,6 +235,7 @@
 								<TextBlock Text="Статус"/>
 								<ComboBox ItemsSource="{Binding Statuses}"
 										  SelectedItem="{Binding Status}"
+										  IsEnabled="{Binding IsStatusEditable}"
 										  HorizontalAlignment="Stretch">
 									<ComboBox.ItemTemplate>
 										<DataTemplate x:DataType="models:GameStatus">
@@ -242,6 +243,9 @@
 										</DataTemplate>
 									</ComboBox.ItemTemplate>
 								</ComboBox>
+								<TextBlock Text="Гра ще не вийшла"
+										   IsVisible="{Binding IsUnreleased}"
+										   FontSize="12" Opacity="0.7"/>
 							</StackPanel>
 							<StackPanel Grid.Column="4" Spacing="4">
 								<TextBlock Text="Оцінка (1-10)"/>
@@ -376,13 +380,20 @@
 				<ScrollViewer Grid.Row="1" IsVisible="{Binding IsInstallTab}">
 					<StackPanel Margin="24" Spacing="20" MaxWidth="600" HorizontalAlignment="Left">
 
+						<!-- An unreleased game cannot be installed yet; the database refuses it too.
+							 Picking and measuring are off, clearing stays on to remove paths set before. -->
+						<TextBlock Text="Гра ще не вийшла: встановлення стане доступним у рік випуску."
+								   IsVisible="{Binding IsUnreleased}"
+								   Opacity="0.7" TextWrapping="Wrap"/>
+
 						<StackPanel Spacing="6">
 							<TextBlock Text="Тека встановлення" FontWeight="SemiBold"/>
 							<Grid ColumnDefinitions="*,4,Auto,4,Auto">
 								<TextBox Grid.Column="0" IsReadOnly="True"
 										 Text="{Binding InstallPath}" PlaceholderText="Не вказано"/>
 								<Button Grid.Column="2" Classes="media" Content="📂" ToolTip.Tip="Обрати теку"
-										Command="{Binding PickInstallFolderCommand}"/>
+										Command="{Binding PickInstallFolderCommand}"
+										IsEnabled="{Binding !IsUnreleased}"/>
 								<Button Grid.Column="4" Classes="media" Content="🗑" ToolTip.Tip="Прибрати"
 										Command="{Binding ClearInstallFolderCommand}"
 										IsEnabled="{Binding InstallPath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
@@ -397,7 +408,8 @@
 								<TextBox Grid.Column="0" IsReadOnly="True"
 										 Text="{Binding ExecutablePath}" PlaceholderText="Не вказано"/>
 								<Button Grid.Column="2" Classes="media" Content="📄" ToolTip.Tip="Обрати файл"
-										Command="{Binding PickLaunchFileCommand}"/>
+										Command="{Binding PickLaunchFileCommand}"
+										IsEnabled="{Binding !IsUnreleased}"/>
 								<Button Grid.Column="4" Classes="media" Content="🗑" ToolTip.Tip="Прибрати"
 										Command="{Binding ClearLaunchFileCommand}"
 										IsEnabled="{Binding ExecutablePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
@@ -412,6 +424,7 @@
 								<TextBlock Text="{Binding SizeText, TargetNullValue={StaticResource NoValue}}"
 										   MinWidth="80" VerticalAlignment="Center"/>
 								<Button Content="Перерахувати" Command="{Binding MeasureCommand}"
+										IsEnabled="{Binding !IsUnreleased}"
 										IsVisible="{Binding !IsMeasuring}"/>
 								<StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
 											IsVisible="{Binding IsMeasuring}">
