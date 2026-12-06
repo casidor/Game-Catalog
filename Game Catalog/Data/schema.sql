@@ -377,6 +377,92 @@ BEGIN
     SELECT RAISE(ABORT, 'game_has_active_session');
 END;
 
+-- Release years
+
+CREATE TRIGGER trg_session_release_insert
+BEFORE INSERT ON PlaySession
+BEGIN
+    SELECT RAISE(ABORT, 'session_before_release')
+    WHERE EXISTS (
+        SELECT 1
+        FROM Game
+        WHERE game_id = NEW.game_id
+          AND release_year > CAST(strftime('%Y', NEW.start_time) AS INTEGER)
+    );
+END;
+
+CREATE TRIGGER trg_session_release_update
+BEFORE UPDATE OF game_id, start_time ON PlaySession
+BEGIN
+    SELECT RAISE(ABORT, 'session_before_release')
+    WHERE EXISTS (
+        SELECT 1
+        FROM Game
+        WHERE game_id = NEW.game_id
+          AND release_year > CAST(strftime('%Y', NEW.start_time) AS INTEGER)
+    );
+END;
+
+CREATE TRIGGER trg_game_release_insert
+BEFORE INSERT ON Game
+WHEN NEW.release_year IS NOT NULL
+BEGIN
+    SELECT RAISE(ABORT, 'release_before_studio')
+    WHERE EXISTS (SELECT 1 FROM Studio
+                  WHERE studio_id = NEW.developer_id AND foundation_year > NEW.release_year);
+    SELECT RAISE(ABORT, 'dlc_before_parent')
+    WHERE EXISTS (SELECT 1 FROM Game
+                  WHERE game_id = NEW.parent_game_id AND release_year > NEW.release_year);
+END;
+
+CREATE TRIGGER trg_game_release_update
+BEFORE UPDATE OF release_year, developer_id, parent_game_id ON Game
+WHEN NEW.release_year IS NOT NULL
+BEGIN
+    SELECT RAISE(ABORT, 'release_before_studio')
+    WHERE EXISTS (SELECT 1 FROM Studio
+                  WHERE studio_id = NEW.developer_id AND foundation_year > NEW.release_year);
+    SELECT RAISE(ABORT, 'dlc_before_parent')
+    WHERE EXISTS (SELECT 1 FROM Game
+                  WHERE game_id = NEW.parent_game_id AND release_year > NEW.release_year);
+    SELECT RAISE(ABORT, 'release_after_sessions')
+    WHERE EXISTS (SELECT 1 FROM PlaySession
+                  WHERE game_id = NEW.game_id
+                    AND CAST(strftime('%Y', start_time) AS INTEGER) < NEW.release_year);
+    SELECT RAISE(ABORT, 'parent_after_dlc')
+    WHERE EXISTS (SELECT 1 FROM Game
+                  WHERE parent_game_id = NEW.game_id AND release_year < NEW.release_year);
+END;
+
+CREATE TRIGGER trg_studio_foundation_update
+BEFORE UPDATE OF foundation_year ON Studio
+WHEN NEW.foundation_year IS NOT NULL
+BEGIN
+    SELECT RAISE(ABORT, 'studio_after_games')
+    WHERE EXISTS (SELECT 1 FROM Game
+                  WHERE developer_id = NEW.studio_id AND release_year < NEW.foundation_year);
+END;
+
+CREATE TRIGGER trg_game_unreleased_insert
+BEFORE INSERT ON Game
+WHEN NEW.release_year > CAST(strftime('%Y', 'now', 'localtime') AS INTEGER)
+BEGIN
+    SELECT RAISE(ABORT, 'unreleased_status')
+    WHERE NEW.game_status <> 'Planned';
+    SELECT RAISE(ABORT, 'unreleased_install')
+    WHERE NEW.install_path IS NOT NULL OR NEW.executable_path IS NOT NULL;
+END;
+
+CREATE TRIGGER trg_game_unreleased_update
+BEFORE UPDATE OF release_year, game_status, install_path, executable_path ON Game
+WHEN NEW.release_year > CAST(strftime('%Y', 'now', 'localtime') AS INTEGER)
+BEGIN
+    SELECT RAISE(ABORT, 'unreleased_status')
+    WHERE NEW.game_status <> 'Planned';
+    SELECT RAISE(ABORT, 'unreleased_install')
+    WHERE NEW.install_path IS NOT NULL OR NEW.executable_path IS NOT NULL;
+END;
+
 -- Views
 
 CREATE VIEW v_game AS

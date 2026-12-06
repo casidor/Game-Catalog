@@ -112,6 +112,30 @@ namespace Game_Catalog.Data
                 19 when ex.Message.Contains("604800")
                     => new(DatabaseErrorKind.Constraint,
                            $"{action}: сесія не може тривати понад 7 діб.", ex),
+                19 when ex.Message.Contains("session_before_release")
+                    => new(DatabaseErrorKind.Constraint,
+                           $"{action}: сесія не може початися раніше року випуску гри.", ex),
+                19 when ex.Message.Contains("release_after_sessions")
+                    => new(DatabaseErrorKind.Constraint,
+                           $"{action}: у гри є сесії, що почалися раніше цього року випуску.", ex),
+                19 when ex.Message.Contains("release_before_studio")
+                    => new(DatabaseErrorKind.Constraint,
+                           $"{action}: гра не може вийти раніше, ніж заснована її студія.", ex),
+                19 when ex.Message.Contains("studio_after_games")
+                    => new(DatabaseErrorKind.Constraint,
+                           $"{action}: у студії є ігри, що вийшли раніше цього року заснування.", ex),
+                19 when ex.Message.Contains("dlc_before_parent")
+                    => new(DatabaseErrorKind.Constraint,
+                           $"{action}: доповнення не може вийти раніше за основну гру.", ex),
+                19 when ex.Message.Contains("parent_after_dlc")
+                    => new(DatabaseErrorKind.Constraint,
+                           $"{action}: у гри є доповнення, що вийшли раніше цього року випуску.", ex),
+                19 when ex.Message.Contains("unreleased_status")
+                    => new(DatabaseErrorKind.Constraint,
+                           $"{action}: гра ще не вийшла, тому її статус може бути лише «Планую».", ex),
+                19 when ex.Message.Contains("unreleased_install")
+                    => new(DatabaseErrorKind.Constraint,
+                           $"{action}: гра ще не вийшла, тому її не можна встановити.", ex),
                 19 => new(DatabaseErrorKind.Constraint,
                            $"{action}: порушено обмеження бази даних.", ex),
                 5 or 6 => new(DatabaseErrorKind.Unavailable,

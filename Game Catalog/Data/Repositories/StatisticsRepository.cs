@@ -182,12 +182,15 @@ namespace Game_Catalog.Data.Repositories
                 using var connection = Db.Open();
                 // NOT EXISTS is an anti-join: it keeps games for which no session row exists.
                 // Unlike NOT IN it is not broken by NULLs, and any session counts, finished or not.
+                // A game released after the current year cannot be played yet, so it is not forgotten.
                 return connection.Query<ForgottenGame>(@"
                     SELECT g.game_id, g.game_title, g.added_at, g.days_in_library
                     FROM v_game g
                     WHERE g.is_archived = 0
                       AND g.parent_game_id IS NULL
                       AND g.days_in_library > @MinDays
+                      AND (g.release_year IS NULL
+                           OR g.release_year <= CAST(strftime('%Y', 'now', 'localtime') AS INTEGER))
                       AND NOT EXISTS (SELECT 1
                                       FROM PlaySession s
                                       WHERE s.game_id = g.game_id)
