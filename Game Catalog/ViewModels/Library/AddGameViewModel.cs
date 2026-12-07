@@ -299,13 +299,21 @@ namespace Game_Catalog.ViewModels
                 Title, ReleaseYear.IntValue, Description, _igdbLink?.ExternalId,
                 IsDlc ? null : ToItems(Genres),
                 IsDlc ? null : ToItems(Platforms),
-                IsDlc ? null : ToItems(Tags)));
+                IsDlc ? null : ToItems(Tags),
+                SelectedStudio));
             if (result == null) return;
 
             if (result.Title != null) Title = result.Title;
             if (result.Year != null) ReleaseYear.SetValue(result.Year);
             if (result.Description != null) Description = result.Description;
             _igdbLink = result.Link;
+
+            if (result.StudioId is { } studioId)
+            {
+                // The studio may have just been added from the dialog, so the list is read again
+                LoadStudios();
+                SelectedStudio = Studios.FirstOrDefault(s => s.StudioId == studioId) ?? SelectedStudio;
+            }
 
             try
             {

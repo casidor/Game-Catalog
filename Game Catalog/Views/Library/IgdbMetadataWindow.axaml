@@ -100,6 +100,33 @@
 							</ItemsControl.ItemTemplate>
 						</ItemsControl>
 
+						<!-- Developer studio: the one in the form or one of the IGDB developers -->
+						<Grid ColumnDefinitions="100,*,16,*" Margin="0,0,0,12"
+							  IsVisible="{Binding HasStudioRow}">
+							<TextBlock Grid.Column="0" Text="Студія" Margin="0,6,0,0"/>
+							<RadioButton Grid.Column="1" GroupName="studio" VerticalAlignment="Top"
+										 Content="{Binding StudioRow.CurrentText}"
+										 IsChecked="{Binding StudioRow.UseCurrent}"/>
+							<ItemsControl Grid.Column="3" ItemsSource="{Binding StudioRow.Options}">
+								<ItemsControl.ItemTemplate>
+									<DataTemplate x:DataType="vm:StudioOption">
+										<!-- The link sits under the name, aligned with its text, so it never runs out of the column -->
+										<StackPanel>
+											<RadioButton GroupName="studio"
+														 IsChecked="{Binding IsSelected}"
+														 IsEnabled="{Binding !IsNew}">
+												<TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
+											</RadioButton>
+											<HyperlinkButton Content="Додати студію" Padding="0" Margin="32,-4,0,4"
+															 IsVisible="{Binding IsNew}"
+															 Command="{Binding $parent[Window].((vm:IgdbMetadataViewModel)DataContext).AddStudioCommand}"
+															 CommandParameter="{Binding}"/>
+										</StackPanel>
+									</DataTemplate>
+								</ItemsControl.ItemTemplate>
+							</ItemsControl>
+						</Grid>
+
 						<!-- Lists: what the form has on the left, what IGDB adds on the right -->
 						<ItemsControl ItemsSource="{Binding Lists}">
 							<ItemsControl.ItemTemplate>

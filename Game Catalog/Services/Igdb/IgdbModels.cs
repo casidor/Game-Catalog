@@ -15,7 +15,11 @@ namespace Game_Catalog.Services
     /// Genres and tags are already our Ukrainian names; platforms keep the IGDB names.
     /// </summary>
     public sealed record IgdbGameData(long Id, string Name, int? Year, string? Summary, string? Url,
-        IReadOnlyList<string> Genres, IReadOnlyList<string> Platforms, IReadOnlyList<string> Tags);
+        IReadOnlyList<string> Genres, IReadOnlyList<string> Platforms, IReadOnlyList<string> Tags,
+        IReadOnlyList<IgdbDeveloper> Developers);
+
+    /// <summary> A developer of the game in IGDB, with what the studio editor can be filled with. Country is our name for it. </summary>
+    public sealed record IgdbDeveloper(string Name, int? FoundationYear, string? Country, string? Website);
 
     /// <summary> An item of a dictionary (genre, platform, tag): an existing one with its id, or a new one to create (Id is null). </summary>
     public sealed record MetadataItem(int? Id, string Name);
@@ -25,12 +29,14 @@ namespace Game_Catalog.Services
     /// The lists are null for a DLC, which has no genres, platforms and tags.
     /// </summary>
     public sealed record IgdbMetadataRequest(string Title, int? Year, string Description, string? IgdbId,
-        IReadOnlyList<MetadataItem>? Genres, IReadOnlyList<MetadataItem>? Platforms, IReadOnlyList<MetadataItem>? Tags);
+        IReadOnlyList<MetadataItem>? Genres, IReadOnlyList<MetadataItem>? Platforms, IReadOnlyList<MetadataItem>? Tags,
+        Studio? Studio);
 
     /// <summary>
     /// What to apply to the form; a null value leaves the field as it is.
     /// A list is the whole new selection of the field, new items included.
     /// </summary>
     public sealed record IgdbMetadataResult(ExternalLink Link, string? Title, int? Year, string? Description,
-        IReadOnlyList<MetadataItem>? Genres, IReadOnlyList<MetadataItem>? Platforms, IReadOnlyList<MetadataItem>? Tags);
+        IReadOnlyList<MetadataItem>? Genres, IReadOnlyList<MetadataItem>? Platforms, IReadOnlyList<MetadataItem>? Tags,
+        int? StudioId);
 }

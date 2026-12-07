@@ -9,7 +9,9 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
+using CompanyWebsite = IGDB.Models.CompanyWebsite;
 using IgdbGame = IGDB.Models.Game;
+using InvolvedCompany = IGDB.Models.InvolvedCompany;
 
 namespace Game_Catalog.Services
 {
@@ -47,7 +49,8 @@ namespace Game_Catalog.Services
         {
             var query = $"search \"{RemoveQuotes(text)}\"; " +
                         "fields name, first_release_date, cover.image_id, platforms.name, game_type.type, " +
-                        "involved_companies.developer, involved_companies.company.name; " +
+                        "involved_companies.developer, involved_companies.porting, involved_companies.supporting, " +
+                        "involved_companies.company.name; " +
                         $"limit {SearchLimit};";
 
             var games = await RunAsync(client => client.QueryAsync<IgdbGame>(IGDBClient.Endpoints.Games, query));
@@ -57,8 +60,7 @@ namespace Game_Catalog.Services
                 g.Name ?? string.Empty,
                 g.FirstReleaseDate?.Year,
                 g.Cover?.Value?.ImageId,
-                g.InvolvedCompanies?.Values?
-                    .Where(c => c.Developer == true)
+                MainDevelopers(g.InvolvedCompanies?.Values)
                     .Select(c => c.Company?.Value?.Name)
                     .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name)),
                 string.Join(", ", g.Platforms?.Values?
@@ -73,7 +75,11 @@ namespace Game_Catalog.Services
         {
             // Genres, themes and game modes come as ids and are translated by IgdbTaxonomy; platforms keep their names
             var games = await RunAsync(client => client.QueryAsync<IgdbGame>(IGDBClient.Endpoints.Games,
-                "fields name, first_release_date, summary, url, genres, themes, game_modes, platforms.name; " +
+                "fields name, first_release_date, summary, url, genres, themes, game_modes, platforms.name, " +
+                "involved_companies.developer, involved_companies.porting, involved_companies.supporting, " +
+                "involved_companies.company.name, involved_companies.company.start_date, " +
+                "involved_companies.company.country, involved_companies.company.websites.url, " +
+                "involved_companies.company.websites.type.type; " +
                 $"where id = {id};"));
 
             var game = games.FirstOrDefault()
@@ -90,7 +96,18 @@ namespace Game_Catalog.Services
                 game.FirstReleaseDate?.Year, game.Summary, game.Url,
                 IgdbTaxonomy.GenreNames(game.Genres?.Ids),
                 platforms,
-                IgdbTaxonomy.TagNames(game.Themes?.Ids, game.GameModes?.Ids));
+                IgdbTaxonomy.TagNames(game.Themes?.Ids, game.GameModes?.Ids),
+                MainDevelopers(game.InvolvedCompanies?.Values)
+                    .Select(c => c.Company?.Value)
+                    .Where(c => !string.IsNullOrWhiteSpace(c?.Name))
+                    .Select(c => new IgdbDeveloper(
+                        c!.Name.Trim(),
+                        c.StartDate?.Year,
+                        c.Country is { } code ? Countries.FromIsoCode(code) : null,
+                        OfficialWebsite(c.Websites?.Values)))
+                    .GroupBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+                    .Select(g => g.First())
+                    .ToList());
         }
 
         /// <summary> Downloads a small cover by its image id. Returns null on any failure: a missing thumbnail is not an error. </summary>
@@ -108,6 +125,24 @@ namespace Game_Catalog.Services
                 return null;
             }
         }
+
+        /// <summary>
+        /// The companies that made the game: developers that did not only port it or help with it.
+        /// If every developer is marked so, all developers are returned.
+        /// </summary>
+        private static List<InvolvedCompany> MainDevelopers(IEnumerable<InvolvedCompany>? companies)
+        {
+            var developers = companies?.Where(c => c.Developer == true).ToList() ?? new List<InvolvedCompany>();
+            var main = developers.Where(c => c.Porting != true && c.Supporting != true).ToList();
+            return main.Count > 0 ? main : developers;
+        }
+
+        /// <summary> The official site among the company links, or null; the type is matched by its name. </summary>
+        private static string? OfficialWebsite(IEnumerable<CompanyWebsite>? websites) =>
+            websites?
+                .Where(w => w.Type?.Value?.Type?.Contains("official", StringComparison.OrdinalIgnoreCase) == true)
+                .Select(w => w.Url?.Trim())
+                .FirstOrDefault(url => !string.IsNullOrEmpty(url));
 
         /// <summary> Quotes would end the search string of the query, so they are replaced with spaces. </summary>
         private static string RemoveQuotes(string text) =>

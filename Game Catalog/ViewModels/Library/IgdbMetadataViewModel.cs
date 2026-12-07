@@ -37,6 +37,13 @@ namespace Game_Catalog.ViewModels
         /// <summary> Lists where IGDB offers items the form does not have. </summary>
         public ObservableCollection<MetadataListRow> Lists { get; } = new();
 
+        /// <summary> The developer studio, or null if IGDB names none other than the one in the form. </summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(HasStudioRow))]
+        private MetadataStudioRow? _studioRow;
+
+        public bool HasStudioRow => StudioRow != null;
+
         [ObservableProperty]
         [NotifyCanExecuteChangedFor(nameof(SearchCommand))]
         private string _query;
@@ -160,11 +167,47 @@ namespace Game_Catalog.ViewModels
                 Chosen(MetadataField.Description),
                 ChosenList(GenresLabel),
                 ChosenList(PlatformsLabel),
-                ChosenList(TagsLabel));
+                ChosenList(TagsLabel),
+                StudioRow?.Chosen()?.StudioId);
             CloseRequested?.Invoke();
         }
 
         private bool CanApply() => _game != null && !IsBusy;
+
+        /// <summary>
+        /// Opens the studio editor filled in from IGDB and adds the studio to the studios.
+        /// It is added at once, like the studio added from the game editor, and then chosen in the row.
+        /// </summary>
+        [RelayCommand]
+        private async Task AddStudioAsync(StudioOption option)
+        {
+            var developer = option.Developer;
+            var draft = new Studio
+            {
+                StudioName = developer.Name,
+                FoundationYear = developer.FoundationYear,
+                Country = developer.Country ?? string.Empty,
+                Website = developer.Website ?? string.Empty
+            };
+
+            var studio = await Dialogs.Current.ShowStudioEditorAsync(draft);
+            if (studio == null) return;
+
+            try
+            {
+                StudioRepository.Insert(studio);
+            }
+            catch (DatabaseException ex)
+            {
+                await Dialogs.Current.AlertAsync("Помилка збереження студії", ex.Message);
+                return;
+            }
+
+            option.Studio = studio;
+            foreach (var other in StudioRow!.Options)
+                other.IsSelected = other == option;
+            StudioRow.UseCurrent = false;
+        }
 
         [RelayCommand]
         private void Cancel()
@@ -211,6 +254,7 @@ namespace Game_Catalog.ViewModels
             var genres = GenreRepository.GetAll().Select(g => new MetadataItem(g.GenreId, g.GenreName)).ToList();
             var platforms = PlatformRepository.GetAll().Select(p => new MetadataItem(p.PlatformId, p.PlatformName)).ToList();
             var tags = TagRepository.GetAll().Select(t => new MetadataItem(t.TagId, t.TagName)).ToList();
+            var studios = StudioRepository.GetAll(new StudioFilter());
 
             _game = game;
             Fields.Clear();
@@ -226,8 +270,9 @@ namespace Game_Catalog.ViewModels
             AddList(GenresLabel, _request.Genres, game.Genres, genres, "(новий)", checkFound: true);
             AddList(PlatformsLabel, _request.Platforms, game.Platforms, platforms, "(нова)", checkFound: false);
             AddList(TagsLabel, _request.Tags, game.Tags, tags, "(новий)", checkFound: true);
+            StudioRow = BuildStudioRow(game.Developers, studios);
 
-            IsUpToDate = Fields.Count == 0 && Lists.Count == 0;
+            IsUpToDate = Fields.Count == 0 && Lists.Count == 0 && StudioRow == null;
             ApplyCommand.NotifyCanExecuteChanged();
             IsComparePage = true;
         }
@@ -273,6 +318,23 @@ namespace Game_Catalog.ViewModels
 
             var kept = current.Select(c => new MetadataOption(c, c.Name, true)).ToList();
             Lists.Add(new MetadataListRow(label, kept, offered));
+        }
+
+        /// <summary>
+        /// The studio row, if IGDB names a developer other than the studio in the form.
+        /// A developer is looked up among the studios by name ignoring case; a missing one is offered to add.
+        /// </summary>
+        private MetadataStudioRow? BuildStudioRow(IReadOnlyList<IgdbDeveloper> developers, IReadOnlyList<Studio> studios)
+        {
+            var options = new List<StudioOption>();
+            foreach (var developer in developers)
+            {
+                var studio = studios.FirstOrDefault(s =>
+                    string.Equals(s.StudioName, developer.Name, StringComparison.OrdinalIgnoreCase));
+                if (studio != null && studio.StudioId == _request.Studio?.StudioId) continue;
+                options.Add(new StudioOption(developer, studio));
+            }
+            return options.Count == 0 ? null : new MetadataStudioRow(_request.Studio, options);
         }
 
         /// <summary> The value from IGDB if it is chosen for the field, otherwise null. </summary>
