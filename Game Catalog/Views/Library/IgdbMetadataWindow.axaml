@@ -78,6 +78,7 @@
 					</Grid>
 
 					<ScrollViewer Grid.Row="1" IsVisible="{Binding !IsUpToDate}">
+						<StackPanel>
 						<ItemsControl ItemsSource="{Binding Fields}">
 							<ItemsControl.ItemTemplate>
 								<DataTemplate x:DataType="vm:MetadataFieldRow">
@@ -86,7 +87,7 @@
 										<TextBlock Grid.Column="0" Text="{Binding Label}" Margin="0,6,0,0"/>
 										<RadioButton Grid.Column="1" VerticalAlignment="Top"
 													 IsChecked="{Binding UseCurrent}">
-											<TextBlock Text="{Binding CurrentValue}" TextWrapping="Wrap"
+											<TextBlock Text="{Binding CurrentText}" TextWrapping="Wrap"
 													   MaxLines="8" TextTrimming="CharacterEllipsis"/>
 										</RadioButton>
 										<RadioButton Grid.Column="3" VerticalAlignment="Top"
@@ -98,6 +99,35 @@
 								</DataTemplate>
 							</ItemsControl.ItemTemplate>
 						</ItemsControl>
+
+						<!-- Lists: what the form has on the left, what IGDB adds on the right -->
+						<ItemsControl ItemsSource="{Binding Lists}">
+							<ItemsControl.ItemTemplate>
+								<DataTemplate x:DataType="vm:MetadataListRow">
+									<Grid ColumnDefinitions="100,*,16,*" Margin="0,0,0,12">
+										<TextBlock Grid.Column="0" Text="{Binding Label}" Margin="0,6,0,0"/>
+										<StackPanel Grid.Column="1">
+											<TextBlock Text="—" Margin="0,6,0,0" IsVisible="{Binding IsCurrentEmpty}"/>
+											<ItemsControl ItemsSource="{Binding Current}">
+												<ItemsControl.ItemTemplate>
+													<DataTemplate x:DataType="vm:MetadataOption">
+														<CheckBox Content="{Binding Text}" IsChecked="{Binding IsChecked}"/>
+													</DataTemplate>
+												</ItemsControl.ItemTemplate>
+											</ItemsControl>
+										</StackPanel>
+										<ItemsControl Grid.Column="3" ItemsSource="{Binding Offered}">
+											<ItemsControl.ItemTemplate>
+												<DataTemplate x:DataType="vm:MetadataOption">
+													<CheckBox Content="{Binding Text}" IsChecked="{Binding IsChecked}"/>
+												</DataTemplate>
+											</ItemsControl.ItemTemplate>
+										</ItemsControl>
+									</Grid>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+						</StackPanel>
 					</ScrollViewer>
 
 					<TextBlock Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center"

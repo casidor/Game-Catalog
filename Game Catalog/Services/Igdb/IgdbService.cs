@@ -70,14 +70,26 @@ namespace Game_Catalog.Services
         /// <summary> Loads the metadata of one game by its IGDB id. Throws IgdbException when it fails or the game is gone. </summary>
         public static async Task<IgdbGameData> GetGameAsync(long id)
         {
+            // Genres, themes and game modes come as ids and are translated by IgdbTaxonomy; platforms keep their names
             var games = await RunAsync(client => client.QueryAsync<IgdbGame>(IGDBClient.Endpoints.Games,
-                $"fields name, first_release_date, summary, url; where id = {id};"));
+                "fields name, first_release_date, summary, url, genres, themes, game_modes, platforms.name; " +
+                $"where id = {id};"));
 
             var game = games.FirstOrDefault()
                 ?? throw new IgdbException("Гру не знайдено в IGDB. Можливо, її видалили, тож знайдіть іншу.");
 
+            var platforms = game.Platforms?.Values?
+                .Select(p => p.Name?.Trim())
+                .Where(name => !string.IsNullOrEmpty(name))
+                .Select(name => name!)
+                .Distinct()
+                .ToList() ?? new List<string>();
+
             return new IgdbGameData(game.Id ?? id, game.Name ?? string.Empty,
-                game.FirstReleaseDate?.Year, game.Summary, game.Url);
+                game.FirstReleaseDate?.Year, game.Summary, game.Url,
+                IgdbTaxonomy.GenreNames(game.Genres?.Ids),
+                platforms,
+                IgdbTaxonomy.TagNames(game.Themes?.Ids, game.GameModes?.Ids));
         }
 
         /// <summary> Downloads a small cover by its image id. Returns null on any failure: a missing thumbnail is not an error. </summary>

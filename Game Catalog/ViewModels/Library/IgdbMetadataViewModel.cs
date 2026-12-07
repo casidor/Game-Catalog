@@ -29,13 +29,13 @@ namespace Game_Catalog.ViewModels
         /// <summary> The game shown on the comparison page. </summary>
         private IgdbGameData? _game;
 
-        /// <summary> All fields IGDB would change, including those filled without asking because the form had them empty. </summary>
-        private readonly List<MetadataFieldRow> _changes = new();
-
         public ObservableCollection<IgdbResultRow> Results { get; } = new();
 
-        /// <summary> Fields shown on the comparison page: only those with a different value in the form. </summary>
+        /// <summary> Single-value fields where IGDB has a different value. </summary>
         public ObservableCollection<MetadataFieldRow> Fields { get; } = new();
+
+        /// <summary> Lists where IGDB offers items the form does not have. </summary>
+        public ObservableCollection<MetadataListRow> Lists { get; } = new();
 
         [ObservableProperty]
         [NotifyCanExecuteChangedFor(nameof(SearchCommand))]
@@ -157,7 +157,10 @@ namespace Game_Catalog.ViewModels
             Result = new IgdbMetadataResult(link,
                 Chosen(MetadataField.Title),
                 Chosen(MetadataField.Year) != null ? game.Year : null,
-                Chosen(MetadataField.Description));
+                Chosen(MetadataField.Description),
+                ChosenList(GenresLabel),
+                ChosenList(PlatformsLabel),
+                ChosenList(TagsLabel));
             CloseRequested?.Invoke();
         }
 
@@ -181,10 +184,10 @@ namespace Game_Catalog.ViewModels
                 var game = await IgdbService.GetGameAsync(id);
                 if (version != _requestVersion) return;
 
-                StatusText = null;
                 ShowComparison(game);
+                StatusText = null;
             }
-            catch (IgdbException ex)
+            catch (Exception ex) when (ex is IgdbException or DatabaseException)
             {
                 if (version == _requestVersion) StatusText = ex.Message;
             }
@@ -194,53 +197,91 @@ namespace Game_Catalog.ViewModels
             }
         }
 
+        private const string GenresLabel = "Жанри";
+        private const string PlatformsLabel = "Платформи";
+        private const string TagsLabel = "Теги";
+
         /// <summary>
-        /// Collects the fields IGDB would change. Empty fields of the form are filled without asking;
-        /// the page is shown only for fields where the form has a different value.
-        /// If there is nothing to ask, the result is applied at once, unless nothing changes at all.
+        /// Fills the comparison page with what IGDB would change.
+        /// Found genres and tags are checked; new dictionary items and all platforms wait for the user.
         /// </summary>
         private void ShowComparison(IgdbGameData game)
         {
-            _game = game;
-            _changes.Clear();
-            Fields.Clear();
+            // Read before changing anything, so a database error leaves the page as it was
+            var genres = GenreRepository.GetAll().Select(g => new MetadataItem(g.GenreId, g.GenreName)).ToList();
+            var platforms = PlatformRepository.GetAll().Select(p => new MetadataItem(p.PlatformId, p.PlatformName)).ToList();
+            var tags = TagRepository.GetAll().Select(t => new MetadataItem(t.TagId, t.TagName)).ToList();
 
-            AddChange(MetadataField.Title, "Назва", _request.Title, game.Name);
-            AddChange(MetadataField.Year, "Рік випуску",
+            _game = game;
+            Fields.Clear();
+            Lists.Clear();
+
+            AddField(MetadataField.Title, "Назва", _request.Title, game.Name);
+            AddField(MetadataField.Year, "Рік випуску",
                 _request.Year?.ToString(CultureInfo.InvariantCulture), game.Year?.ToString(CultureInfo.InvariantCulture));
             // A longer description would not pass the form, so it is shortened before the comparison
-            AddChange(MetadataField.Description, "Опис", _request.Description,
+            AddField(MetadataField.Description, "Опис", _request.Description,
                 TextRules.Shorten(TextRules.NormalizeFree(game.Summary), AddGameViewModel.DescriptionMaxLength));
 
+            AddList(GenresLabel, _request.Genres, game.Genres, genres, "(новий)", checkFound: true);
+            AddList(PlatformsLabel, _request.Platforms, game.Platforms, platforms, "(нова)", checkFound: false);
+            AddList(TagsLabel, _request.Tags, game.Tags, tags, "(новий)", checkFound: true);
+
+            IsUpToDate = Fields.Count == 0 && Lists.Count == 0;
             ApplyCommand.NotifyCanExecuteChanged();
-            var sameGame = ToIgdbId(game.Id) == _request.IgdbId;
-
-            if (Fields.Count == 0 && (_changes.Count > 0 || !sameGame))
-            {
-                Apply();
-                return;
-            }
-
-            IsUpToDate = Fields.Count == 0;
             IsComparePage = true;
         }
 
         /// <summary> Adds the field if IGDB has a value for it that differs from the form; IGDB never empties a field. </summary>
-        private void AddChange(MetadataField field, string label, string? current, string? value)
+        private void AddField(MetadataField field, string label, string? current, string? value)
         {
             current = current?.Trim() ?? string.Empty;
             value = value?.Trim() ?? string.Empty;
             if (value.Length == 0 || value == current) return;
 
-            var row = new MetadataFieldRow(field, label, current, value);
-            _changes.Add(row);
-            if (current.Length > 0)
-                Fields.Add(row);
+            Fields.Add(new MetadataFieldRow(field, label, current, value));
+        }
+
+        /// <summary>
+        /// Adds the list if IGDB names items the form does not have.
+        /// A name is looked up in the dictionary ignoring case; an item missing there is offered as a new one.
+        /// </summary>
+        private void AddList(string label, IReadOnlyList<MetadataItem>? current, IReadOnlyList<string> names,
+            IReadOnlyList<MetadataItem> dictionary, string newMark, bool checkFound)
+        {
+            if (current == null) return;
+
+            var byName = dictionary
+                .GroupBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            var currentIds = current.Select(c => c.Id).ToHashSet();
+
+            var offered = new List<MetadataOption>();
+            foreach (var name in names.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (byName.TryGetValue(name, out var found))
+                {
+                    if (!currentIds.Contains(found.Id))
+                        offered.Add(new MetadataOption(found, found.Name, checkFound));
+                }
+                else
+                {
+                    offered.Add(new MetadataOption(new MetadataItem(null, name), $"{name} {newMark}", false));
+                }
+            }
+            if (offered.Count == 0) return;
+
+            var kept = current.Select(c => new MetadataOption(c, c.Name, true)).ToList();
+            Lists.Add(new MetadataListRow(label, kept, offered));
         }
 
         /// <summary> The value from IGDB if it is chosen for the field, otherwise null. </summary>
         private string? Chosen(MetadataField field) =>
-            _changes.FirstOrDefault(c => c.Field == field && c.UseNew)?.NewValue;
+            Fields.FirstOrDefault(f => f.Field == field && f.UseNew)?.NewValue;
+
+        /// <summary> The new selection of the list, or null if IGDB had nothing to add to it. </summary>
+        private IReadOnlyList<MetadataItem>? ChosenList(string label) =>
+            Lists.FirstOrDefault(l => l.Label == label)?.Chosen();
 
         private static string ToIgdbId(long id) => id.ToString(CultureInfo.InvariantCulture);
     }

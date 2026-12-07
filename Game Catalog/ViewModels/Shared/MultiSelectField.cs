@@ -22,6 +22,9 @@ namespace Game_Catalog.ViewModels
         /// <summary> Ticked options. </summary>
         public IEnumerable<FilterOption> CheckedOptions => _all.Where(o => o.IsChecked);
 
+        /// <summary> True when an option with the given id exists. </summary>
+        public bool Contains(int id) => _all.Any(o => o.Id == id);
+
         /// <summary> Caption of the dropdown button: nothing, one name, or the first two names and a counter. </summary>
         public string Summary
         {

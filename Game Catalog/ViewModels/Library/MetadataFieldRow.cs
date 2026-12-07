@@ -11,6 +11,9 @@ namespace Game_Catalog.ViewModels
         public MetadataField Field { get; }
         public string Label { get; }
         public string CurrentValue { get; }
+
+        /// <summary> The value in the form for display; a dash when the form has none. </summary>
+        public string CurrentText => CurrentValue.Length == 0 ? "—" : CurrentValue;
         public string NewValue { get; }
 
         /// <summary> True when the value from IGDB is chosen. The new value is preferred by default. </summary>

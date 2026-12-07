@@ -5,6 +5,7 @@ using Game_Catalog.Models;
 using Game_Catalog.Services;
 using Game_Catalog.Validation;
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel.DataAnnotations;
 using System.IO;
@@ -293,14 +294,53 @@ namespace Game_Catalog.ViewModels
         [RelayCommand(CanExecute = nameof(CanLoadMetadata))]
         private async Task LoadMetadataAsync()
         {
-            var result = await Dialogs.Current.ShowIgdbMetadataAsync(
-                new IgdbMetadataRequest(Title, ReleaseYear.IntValue, Description, _igdbLink?.ExternalId));
+            // A DLC has no genres, platforms and tags, so the lists are not offered for it
+            var result = await Dialogs.Current.ShowIgdbMetadataAsync(new IgdbMetadataRequest(
+                Title, ReleaseYear.IntValue, Description, _igdbLink?.ExternalId,
+                IsDlc ? null : ToItems(Genres),
+                IsDlc ? null : ToItems(Platforms),
+                IsDlc ? null : ToItems(Tags)));
             if (result == null) return;
 
             if (result.Title != null) Title = result.Title;
             if (result.Year != null) ReleaseYear.SetValue(result.Year);
             if (result.Description != null) Description = result.Description;
             _igdbLink = result.Link;
+
+            try
+            {
+                ApplyItems(Genres, result.Genres,
+                    name => { var genre = new Genre { GenreName = name }; GenreRepository.Insert(genre); return genre.GenreId; },
+                    () => LoadGenres());
+                ApplyItems(Platforms, result.Platforms,
+                    name => { var platform = new Platform { PlatformName = name }; PlatformRepository.Insert(platform); return platform.PlatformId; },
+                    () => LoadPlatforms());
+                ApplyItems(Tags, result.Tags,
+                    name => { var tag = new Tag { TagName = name }; TagRepository.Insert(tag); return tag.TagId; },
+                    () => LoadTags());
+            }
+            catch (DatabaseException ex)
+            {
+                await ShowErrorAsync("Помилка додавання до довідника", ex);
+            }
+        }
+
+        private static List<MetadataItem> ToItems(MultiSelectField field) =>
+            field.CheckedOptions.Select(o => new MetadataItem(o.Id, o.Name)).ToList();
+
+        /// <summary>
+        /// Makes the given items the selection of the field. New items are first added to the dictionary,
+        /// then the options are reloaded so they appear in the dropdown.
+        /// </summary>
+        private static void ApplyItems(MultiSelectField field, IReadOnlyList<MetadataItem>? items,
+            Func<string, int> create, Action reload)
+        {
+            if (items == null) return;
+
+            var ids = items.Select(item => item.Id ?? create(item.Name)).ToList();
+            if (ids.Any(id => !field.Contains(id)))
+                reload();
+            field.SetChecked(ids);
         }
 
         private void LoadStudios()
