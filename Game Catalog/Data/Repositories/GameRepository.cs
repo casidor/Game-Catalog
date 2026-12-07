@@ -138,6 +138,19 @@ namespace Game_Catalog.Data.Repositories
                     WHERE game_id = @gameId AND provider_name = 'IGDB'", new { gameId });
             });
 
+        /// <summary> Returns the pages of the game in external sources (IGDB, Steam), IGDB first. </summary>
+        public static List<(string Provider, string Url)> GetPageLinks(int gameId) =>
+            Db.Run("Не вдалося завантажити посилання гри", () =>
+            {
+                using var connection = Db.Open();
+                return connection.Query<(string Provider, string Url)>(@"
+                    SELECT provider_name, page_url
+                    FROM GameExternalId
+                    WHERE game_id = @gameId AND page_url IS NOT NULL
+                    ORDER BY CASE provider_name WHEN 'IGDB' THEN 1 ELSE 2 END, provider_name",
+                    new { gameId }).AsList();
+            });
+
         /// <summary> Returns titles of the games whose metadata was taken from the given IGDB games, by IGDB id. </summary>
         public static Dictionary<string, string> GetTitlesByIgdbIds(IReadOnlyCollection<string> igdbIds) =>
             Db.Run("Не вдалося перевірити ігри в бібліотеці", () =>

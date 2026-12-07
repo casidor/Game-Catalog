@@ -13,6 +13,9 @@ using DatabaseException = Game_Catalog.Data.DatabaseException;
 
 namespace Game_Catalog.ViewModels
 {
+    /// <summary> A page of the game in an external source, shown as a link with the source name. </summary>
+    public sealed record GameLink(string Name, Uri Uri);
+
     /// <summary> ViewModel for the game details page. </summary>
     public partial class GameDetailsViewModel : ViewModelBase, IDisposable
     {
@@ -138,7 +141,34 @@ namespace Game_Catalog.ViewModels
         }
 
         /// <summary> Loads the running session when the page is shown. </summary>
-        public override void OnNavigatedTo() => _ = LoadActiveSessionAsync();
+        public override void OnNavigatedTo()
+        {
+            LoadLinks();
+            _ = LoadActiveSessionAsync();
+        }
+
+        /// <summary> Pages of the game in IGDB and Steam; an address that is not a valid link is skipped. </summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(HasLinks))]
+        private System.Collections.Generic.IReadOnlyList<GameLink> _links = System.Array.Empty<GameLink>();
+
+        public bool HasLinks => Links.Count > 0;
+
+        /// <summary> Reads the pages of the game. A failure only hides the links, the rest of the page stays. </summary>
+        private void LoadLinks()
+        {
+            try
+            {
+                Links = GameRepository.GetPageLinks(Game.GameId)
+                    .Select(l => Uri.TryCreate(l.Url, UriKind.Absolute, out var uri) ? new GameLink(l.Provider, uri) : null)
+                    .OfType<GameLink>()
+                    .ToList();
+            }
+            catch (DatabaseException)
+            {
+                Links = System.Array.Empty<GameLink>();
+            }
+        }
 
         /// <summary> Stops the timer when the page is left. </summary>
         public void Dispose() => _ticker.Stop();
@@ -201,6 +231,7 @@ namespace Game_Catalog.ViewModels
             }
 
             Game = fresh;
+            LoadLinks();
             Sessions.TotalHours = fresh.TotalHours;
             Sessions.IsUnreleased = fresh.IsUnreleased;
             RefreshAll();
