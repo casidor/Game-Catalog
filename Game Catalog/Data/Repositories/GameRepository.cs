@@ -2,6 +2,7 @@
 using Game_Catalog.Models;
 using Microsoft.Data.Sqlite;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace Game_Catalog.Data.Repositories
@@ -9,6 +10,8 @@ namespace Game_Catalog.Data.Repositories
     /// <summary> Data access for games (read through the v_game view) and their genre, platform and tag links. </summary>
     public static class GameRepository
     {
+        private const string DateFormat = "yyyy-MM-dd HH:mm:ss";
+
         /// <summary>
         /// Returns standalone games (DLC are excluded) matching the filter in the order chosen in it.
         /// Filtering and sorting are done by the database; games without a value of the sort field go last.
@@ -124,6 +127,31 @@ namespace Game_Catalog.Data.Repositories
                 return game;
             });
 
+        /// <summary> Returns the IGDB record of the game, or null if its metadata was never taken from IGDB. </summary>
+        public static ExternalLink? GetIgdbLink(int gameId) =>
+            Db.Run("Не вдалося завантажити дані IGDB гри", () =>
+            {
+                using var connection = Db.Open();
+                return connection.QuerySingleOrDefault<ExternalLink>(@"
+                    SELECT external_id, page_url, last_synced_at
+                    FROM GameExternalId
+                    WHERE game_id = @gameId AND provider_name = 'IGDB'", new { gameId });
+            });
+
+        /// <summary> Returns titles of the games whose metadata was taken from the given IGDB games, by IGDB id. </summary>
+        public static Dictionary<string, string> GetTitlesByIgdbIds(IReadOnlyCollection<string> igdbIds) =>
+            Db.Run("Не вдалося перевірити ігри в бібліотеці", () =>
+            {
+                if (igdbIds.Count == 0) return new Dictionary<string, string>();
+
+                using var connection = Db.Open();
+                return connection.Query<(string ExternalId, string GameTitle)>(@"
+                    SELECT e.external_id, g.game_title
+                    FROM GameExternalId e JOIN Game g ON g.game_id = e.game_id
+                    WHERE e.provider_name = 'IGDB' AND e.external_id IN @igdbIds", new { igdbIds })
+                    .ToDictionary(r => r.ExternalId, r => r.GameTitle);
+            });
+
         /// <summary> Changes only the status of the game. </summary>
         public static void SetStatus(int gameId, GameStatus status) =>
             Db.Run("Не вдалося змінити статус гри", () =>
@@ -168,6 +196,7 @@ namespace Game_Catalog.Data.Repositories
                     SELECT last_insert_rowid();", ToParams(game), tx);
 
                 SaveLinks(connection, tx, game);
+                SaveIgdbLink(connection, tx, game);
             });
 
         /// <summary> Updates the game and replaces its links in one transaction. </summary>
@@ -196,6 +225,7 @@ namespace Game_Catalog.Data.Repositories
                     WHERE game_id = @GameId", ToParams(game), tx);
 
                 SaveLinks(connection, tx, game);
+                SaveIgdbLink(connection, tx, game);
             });
 
         /// <summary> Sets only the image paths of the game. Empty paths are stored as NULL. </summary>
@@ -294,6 +324,41 @@ namespace Game_Catalog.Data.Repositories
             connection.Execute("DELETE FROM GameTag WHERE game_id = @id", new { id }, tx);
             connection.Execute("INSERT INTO GameTag (game_id, tag_id) VALUES (@id, @itemId)",
                 game.Tags.Select(x => x.TagId).Distinct().Select(itemId => new { id, itemId }), tx);
+        }
+
+        /// <summary>
+        /// Writes the IGDB record of the game, replacing the previous one; the Steam record is not touched.
+        /// Nothing is done when the game carries no record, so an editor that did not load it cannot erase it.
+        /// </summary>
+        private static void SaveIgdbLink(SqliteConnection connection, SqliteTransaction tx, Game game)
+        {
+            var link = game.IgdbLink;
+            if (link == null) return;
+
+            var owner = connection.ExecuteScalar<string?>(@"
+                SELECT g.game_title
+                FROM GameExternalId e JOIN Game g ON g.game_id = e.game_id
+                WHERE e.provider_name = 'IGDB' AND e.external_id = trim(@ExternalId)
+                  AND e.game_id != @GameId", new { link.ExternalId, game.GameId }, tx);
+
+            if (owner != null)
+                throw new DatabaseException(DatabaseErrorKind.Duplicate,
+                    $"Не вдалося зберегти гру: метадані цієї гри з IGDB уже використано для гри «{owner}».");
+
+            connection.Execute(@"
+                INSERT INTO GameExternalId (game_id, provider_name, external_id, last_synced_at, page_url)
+                VALUES (@GameId, 'IGDB', trim(@ExternalId), @LastSyncedAt, NULLIF(trim(@PageUrl), ''))
+                ON CONFLICT (game_id, provider_name) DO UPDATE
+                SET external_id = excluded.external_id,
+                    last_synced_at = excluded.last_synced_at,
+                    page_url = excluded.page_url",
+                new
+                {
+                    game.GameId,
+                    link.ExternalId,
+                    LastSyncedAt = link.LastSyncedAt?.ToString(DateFormat, CultureInfo.InvariantCulture),
+                    link.PageUrl
+                }, tx);
         }
 
         /// <summary> One row of a link query: the game id and the linked item. </summary>
