@@ -303,7 +303,8 @@ namespace Game_Catalog.ViewModels
                 SelectedStudio,
                 CoverImagePath,
                 BackgroundImagePath,
-                HasBackground: !IsDlc));
+                HasBackground: !IsDlc,
+                ParentIgdbId: LoadParentIgdbId()));
             if (result == null) return;
 
             if (result.CoverPath != null) SetImage(ImageKind.Cover, result.CoverPath);
@@ -336,6 +337,23 @@ namespace Game_Catalog.ViewModels
             catch (DatabaseException ex)
             {
                 await ShowErrorAsync("Помилка додавання до довідника", ex);
+            }
+        }
+
+        /// <summary>
+        /// IGDB id of the main game when a DLC is edited, so the dialog can list its DLC.
+        /// A database error only costs this shortcut: the dialog then searches by title.
+        /// </summary>
+        private string? LoadParentIgdbId()
+        {
+            if (_parentGameId is not { } parentId) return null;
+            try
+            {
+                return GameRepository.GetIgdbLink(parentId)?.ExternalId;
+            }
+            catch (DatabaseException)
+            {
+                return null;
             }
         }
 

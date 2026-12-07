@@ -48,14 +48,27 @@ namespace Game_Catalog.Services
             RunAsync(client => client.QueryAsync<IgdbGame>(IGDBClient.Endpoints.Games, "fields id; limit 1;"));
 
         /// <summary> Finds games by name, most relevant first. Throws IgdbException when the request fails. </summary>
-        public static async Task<IReadOnlyList<IgdbSearchResult>> SearchAsync(string text)
-        {
-            var query = $"search \"{RemoveQuotes(text)}\"; " +
-                        "fields name, first_release_date, cover.image_id, platforms.name, game_type.type, " +
-                        "involved_companies.developer, involved_companies.porting, involved_companies.supporting, " +
-                        "involved_companies.company.name; " +
-                        $"limit {SearchLimit};";
+        public static Task<IReadOnlyList<IgdbSearchResult>> SearchAsync(string text) =>
+            FindAsync($"search \"{RemoveQuotes(text)}\"; {ResultFields} limit {SearchLimit};");
 
+        /// <summary>
+        /// Lists the DLC and expansions of the given IGDB game, oldest first.
+        /// Throws IgdbException when the request fails; an empty list means IGDB knows none.
+        /// </summary>
+        public static Task<IReadOnlyList<IgdbSearchResult>> FindDlcsAsync(long parentId) =>
+            FindAsync($"{ResultFields} where parent_game = {parentId}; sort first_release_date asc; limit {DlcLimit};");
+
+        /// <summary> Fields of a search result: enough to tell similar games apart. </summary>
+        private const string ResultFields =
+            "fields name, first_release_date, cover.image_id, platforms.name, game_type.type, " +
+            "involved_companies.developer, involved_companies.porting, involved_companies.supporting, " +
+            "involved_companies.company.name;";
+
+        /// <summary> How many DLC of one game are listed. </summary>
+        private const int DlcLimit = 50;
+
+        private static async Task<IReadOnlyList<IgdbSearchResult>> FindAsync(string query)
+        {
             var games = await RunAsync(client => client.QueryAsync<IgdbGame>(IGDBClient.Endpoints.Games, query));
 
             return games.Select(g => new IgdbSearchResult(

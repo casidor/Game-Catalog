@@ -29,10 +29,11 @@ namespace Game_Catalog.Services
     /// Values of the editor form to compare with, and the IGDB game the metadata was taken from before, if any.
     /// The lists are null for a DLC, which has no genres, platforms and tags; it has no background either.
     /// Image paths are as the form keeps them: stored in the media folder or picked and not imported yet.
+    /// ParentIgdbId is the IGDB game of the main game when a DLC is edited and the main game has one.
     /// </summary>
     public sealed record IgdbMetadataRequest(string Title, int? Year, string Description, string? IgdbId,
         IReadOnlyList<MetadataItem>? Genres, IReadOnlyList<MetadataItem>? Platforms, IReadOnlyList<MetadataItem>? Tags,
-        Studio? Studio, string CoverPath, string BackgroundPath, bool HasBackground);
+        Studio? Studio, string CoverPath, string BackgroundPath, bool HasBackground, string? ParentIgdbId);
 
     /// <summary>
     /// What to apply to the form; a null value leaves the field as it is.

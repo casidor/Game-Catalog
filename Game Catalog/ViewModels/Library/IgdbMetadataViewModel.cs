@@ -106,11 +106,52 @@ namespace Game_Catalog.ViewModels
             _query = request.Title.Trim();
         }
 
-        /// <summary> Opens the known game right away, or searches by the title from the form. </summary>
-        public Task StartAsync() =>
-            long.TryParse(_request.IgdbId, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
-                ? OpenGameAsync(id)
-                : SearchAsync();
+        /// <summary>
+        /// Opens the known game right away. Otherwise lists the DLC of the main game for a DLC,
+        /// or searches by the title from the form.
+        /// </summary>
+        public Task StartAsync()
+        {
+            if (TryParseId(_request.IgdbId, out var id))
+                return OpenGameAsync(id);
+            if (TryParseId(_request.ParentIgdbId, out var parentId))
+                return ListDlcsAsync(parentId);
+            return SearchAsync();
+        }
+
+        /// <summary>
+        /// Shows the DLC of the main game in IGDB, so the title need not be typed.
+        /// If IGDB knows none, falls back to the search by title.
+        /// </summary>
+        private async Task ListDlcsAsync(long parentId)
+        {
+            var version = ++_requestVersion;
+            IsBusy = true;
+            StatusText = "Пошук доповнень…";
+
+            try
+            {
+                var found = await IgdbService.FindDlcsAsync(parentId);
+                if (version != _requestVersion) return;
+
+                if (found.Count == 0)
+                {
+                    IsBusy = false;
+                    await SearchAsync();
+                    return;
+                }
+                ShowResults(found);
+                StatusText = null;
+            }
+            catch (Exception ex) when (ex is IgdbException or DatabaseException)
+            {
+                if (version == _requestVersion) StatusText = ex.Message;
+            }
+            finally
+            {
+                if (version == _requestVersion) IsBusy = false;
+            }
+        }
 
         [RelayCommand(CanExecute = nameof(CanSearch))]
         private async Task SearchAsync()
@@ -130,19 +171,7 @@ namespace Game_Catalog.ViewModels
                 var found = await IgdbService.SearchAsync(text);
                 if (version != _requestVersion) return;
 
-                var ids = found.Select(r => ToIgdbId(r.Id)).ToList();
-                var taken = GameRepository.GetTitlesByIgdbIds(ids);
-
-                foreach (var result in found)
-                {
-                    var igdbId = ToIgdbId(result.Id);
-                    // The game being edited may use this IGDB game itself
-                    var takenBy = igdbId != _request.IgdbId && taken.TryGetValue(igdbId, out var title) ? title : null;
-                    var row = new IgdbResultRow(result, takenBy);
-                    Results.Add(row);
-                    _ = row.LoadThumbnailAsync();
-                }
-
+                ShowResults(found);
                 StatusText = Results.Count == 0 ? "Нічого не знайдено. Спробуйте іншу назву." : null;
             }
             catch (Exception ex) when (ex is IgdbException or DatabaseException)
@@ -156,6 +185,29 @@ namespace Game_Catalog.ViewModels
         }
 
         private bool CanSearch() => !string.IsNullOrWhiteSpace(Query);
+
+        /// <summary> Fills the list and marks the games already used by other library games. </summary>
+        private void ShowResults(IReadOnlyList<IgdbSearchResult> found)
+        {
+            Results.Clear();
+            SelectedResult = null;
+
+            var ids = found.Select(r => ToIgdbId(r.Id)).ToList();
+            var taken = GameRepository.GetTitlesByIgdbIds(ids);
+
+            foreach (var result in found)
+            {
+                var igdbId = ToIgdbId(result.Id);
+                // The game being edited may use this IGDB game itself
+                var takenBy = igdbId != _request.IgdbId && taken.TryGetValue(igdbId, out var title) ? title : null;
+                var row = new IgdbResultRow(result, takenBy);
+                Results.Add(row);
+                _ = row.LoadThumbnailAsync();
+            }
+        }
+
+        private static bool TryParseId(string? text, out long id) =>
+            long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out id);
 
         /// <summary> Opens the selected game on the comparison page. </summary>
         [RelayCommand(CanExecute = nameof(CanChoose))]
