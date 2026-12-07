@@ -46,7 +46,7 @@ namespace Game_Catalog.Services
         public static async Task<IReadOnlyList<IgdbSearchResult>> SearchAsync(string text)
         {
             var query = $"search \"{RemoveQuotes(text)}\"; " +
-                        "fields name, first_release_date, cover.image_id, platforms.name, " +
+                        "fields name, first_release_date, cover.image_id, platforms.name, game_type.type, " +
                         "involved_companies.developer, involved_companies.company.name; " +
                         $"limit {SearchLimit};";
 
@@ -63,7 +63,8 @@ namespace Game_Catalog.Services
                     .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name)),
                 string.Join(", ", g.Platforms?.Values?
                     .Select(p => p.Name)
-                    .Where(name => !string.IsNullOrWhiteSpace(name)) ?? Enumerable.Empty<string>())))
+                    .Where(name => !string.IsNullOrWhiteSpace(name)) ?? Enumerable.Empty<string>()),
+                IgdbTaxonomy.GameTypeLabel(g.GameType?.Value?.Type)))
                 .ToList();
         }
 

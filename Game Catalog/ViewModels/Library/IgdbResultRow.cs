@@ -14,7 +14,7 @@ namespace Game_Catalog.ViewModels
         /// <summary> Name with the release year, as in "Hades (2020)". </summary>
         public string Title { get; }
 
-        /// <summary> Developer and platforms, or null if IGDB knows neither. </summary>
+        /// <summary> Kind of the entry if it is not a main game, developer and platforms; null if there is none of them. </summary>
         public string? Subtitle { get; }
 
         /// <summary> Title of the library game that already uses this IGDB game, or null. </summary>
@@ -33,7 +33,8 @@ namespace Game_Catalog.ViewModels
             TakenBy = takenBy;
             Title = result.Year is { } year ? $"{result.Name} ({year})" : result.Name;
 
-            var parts = new[] { result.Developer, result.Platforms }.Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
+            var parts = new[] { result.TypeLabel, result.Developer, result.Platforms }
+                .Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
             Subtitle = parts.Count > 0 ? string.Join(" · ", parts) : null;
         }
 

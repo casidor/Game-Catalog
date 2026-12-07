@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace Game_Catalog.Services
@@ -71,6 +72,39 @@ namespace Game_Catalog.Services
             [5] = "MMO",                                // Massively Multiplayer Online (MMO)
             [6] = "Королівська битва"                   // Battle Royale
         };
+
+        /// <summary> Kinds of IGDB entries, keyed by the type name with spaces and underscores removed. </summary>
+        private static readonly Dictionary<string, string> GameTypes = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["dlc"] = "DLC",                            // DLC
+            ["dlcaddon"] = "DLC",                       // DLC / Add-on
+            ["expansion"] = "Доповнення",               // Expansion
+            ["bundle"] = "Набір",                       // Bundle
+            ["standaloneexpansion"] = "Самостійне доповнення", // Standalone Expansion
+            ["mod"] = "Мод",                            // Mod
+            ["episode"] = "Епізод",                     // Episode
+            ["season"] = "Сезон",                       // Season
+            ["remake"] = "Ремейк",                      // Remake
+            ["remaster"] = "Ремастер",                  // Remaster
+            ["expandedgame"] = "Розширене видання",     // Expanded Game
+            ["port"] = "Порт",                          // Port
+            ["fork"] = "Відгалуження",                  // Fork
+            ["pack"] = "Пак",                           // Pack
+            ["update"] = "Оновлення"                    // Update
+        };
+
+        /// <summary>
+        /// Ukrainian label for the kind of an IGDB entry; null for a main game.
+        /// The type is matched by name, not by id; an unknown type is shown as IGDB names it.
+        /// </summary>
+        public static string? GameTypeLabel(string? type)
+        {
+            if (string.IsNullOrWhiteSpace(type)) return null;
+
+            var key = type.Replace(" ", "").Replace("_", "").Replace("/", "").Replace("-", "");
+            if (key.Equals("maingame", StringComparison.OrdinalIgnoreCase)) return null;
+            return GameTypes.TryGetValue(key, out var label) ? label : type.Trim();
+        }
 
         /// <summary> Our genre names for the IGDB genre ids; unknown ids are skipped. </summary>
         public static List<string> GenreNames(IEnumerable<long>? ids) => Translate(Genres, ids);

@@ -3,8 +3,12 @@ using System.Collections.Generic;
 
 namespace Game_Catalog.Services
 {
-    /// <summary> A game found by the IGDB search, with what is needed to tell similar results apart. </summary>
-    public sealed record IgdbSearchResult(long Id, string Name, int? Year, string? CoverImageId, string? Developer, string Platforms);
+    /// <summary>
+    /// A game found by the IGDB search, with what is needed to tell similar results apart.
+    /// TypeLabel names the kind of entry (DLC, remaster, update…); it is null for a main game.
+    /// </summary>
+    public sealed record IgdbSearchResult(long Id, string Name, int? Year, string? CoverImageId, string? Developer,
+        string Platforms, string? TypeLabel);
 
     /// <summary>
     /// Metadata of one IGDB game that the editor can take.
