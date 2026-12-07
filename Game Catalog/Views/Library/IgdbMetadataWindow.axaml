@@ -1,0 +1,127 @@
+<Window xmlns="https://github.com/avaloniaui"
+		xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+		xmlns:vm="using:Game_Catalog.ViewModels"
+		x:Class="Game_Catalog.Views.IgdbMetadataWindow"
+		x:DataType="vm:IgdbMetadataViewModel"
+		Title="Метадані з IGDB"
+		WindowStartupLocation="CenterOwner"
+		SizeToContent="WidthAndHeight"
+		CanResize="False">
+
+	<Window.Styles>
+		<Style Selector="TextBlock.caption">
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Opacity" Value="0.6"/>
+		</Style>
+		<!-- A game already used by another library game cannot be chosen -->
+		<Style Selector="Grid.taken">
+			<Setter Property="Opacity" Value="0.5"/>
+		</Style>
+	</Window.Styles>
+
+	<!-- The interface scale chosen in the settings -->
+	<LayoutTransformControl LayoutTransform="{DynamicResource UiScaleTransform}">
+		<Panel Width="640" Height="560">
+			<Grid RowDefinitions="*,Auto">
+
+				<!-- Search page -->
+				<Grid Grid.Row="0" RowDefinitions="Auto,Auto,*" Margin="16,16,16,8"
+					  IsVisible="{Binding IsSearchPage}">
+					<Grid Grid.Row="0" ColumnDefinitions="*,8,Auto">
+						<TextBox x:Name="QueryBox" Grid.Column="0"
+								 Text="{Binding Query}" PlaceholderText="Назва гри">
+							<TextBox.KeyBindings>
+								<KeyBinding Gesture="Enter" Command="{Binding SearchCommand}"/>
+							</TextBox.KeyBindings>
+						</TextBox>
+						<Button Grid.Column="2" Content="Пошук" Command="{Binding SearchCommand}"/>
+					</Grid>
+
+					<TextBlock Grid.Row="1" Margin="0,12,0,0" TextWrapping="Wrap"
+							   Text="{Binding StatusText}" IsVisible="{Binding HasStatus}"/>
+
+					<ListBox Grid.Row="2" Margin="0,8,0,0"
+							 ItemsSource="{Binding Results}"
+							 SelectedItem="{Binding SelectedResult}"
+							 DoubleTapped="OnResultDoubleTapped">
+						<ListBox.KeyBindings>
+							<KeyBinding Gesture="Enter" Command="{Binding ChooseCommand}"/>
+						</ListBox.KeyBindings>
+						<ListBox.ItemTemplate>
+							<DataTemplate x:DataType="vm:IgdbResultRow">
+								<Grid ColumnDefinitions="Auto,12,*" Classes.taken="{Binding IsTaken}">
+									<Border Grid.Column="0" Width="45" Height="64" CornerRadius="4" ClipToBounds="True"
+											Background="{DynamicResource CardBackground}">
+										<Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
+									</Border>
+									<StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
+										<TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+										<TextBlock Classes="caption" Text="{Binding Subtitle}"
+												   IsVisible="{Binding Subtitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+												   TextTrimming="CharacterEllipsis"/>
+										<TextBlock Text="{Binding TakenText}" IsVisible="{Binding IsTaken}"
+												   FontSize="12" Foreground="#e0a030" TextTrimming="CharacterEllipsis"/>
+									</StackPanel>
+								</Grid>
+							</DataTemplate>
+						</ListBox.ItemTemplate>
+					</ListBox>
+				</Grid>
+
+				<!-- Comparison page -->
+				<Grid Grid.Row="0" RowDefinitions="Auto,*" Margin="16,16,16,8"
+					  IsVisible="{Binding IsComparePage}">
+					<Grid Grid.Row="0" ColumnDefinitions="100,*,16,*" Margin="0,0,0,8"
+						  IsVisible="{Binding !IsUpToDate}">
+						<TextBlock Grid.Column="1" Classes="caption" Text="У формі"/>
+						<TextBlock Grid.Column="3" Classes="caption" Text="З IGDB"/>
+					</Grid>
+
+					<ScrollViewer Grid.Row="1" IsVisible="{Binding !IsUpToDate}">
+						<ItemsControl ItemsSource="{Binding Fields}">
+							<ItemsControl.ItemTemplate>
+								<DataTemplate x:DataType="vm:MetadataFieldRow">
+									<!-- Radio buttons of one parent form one group -->
+									<Grid ColumnDefinitions="100,*,16,*" Margin="0,0,0,12">
+										<TextBlock Grid.Column="0" Text="{Binding Label}" Margin="0,6,0,0"/>
+										<RadioButton Grid.Column="1" VerticalAlignment="Top"
+													 IsChecked="{Binding UseCurrent}">
+											<TextBlock Text="{Binding CurrentValue}" TextWrapping="Wrap"
+													   MaxLines="8" TextTrimming="CharacterEllipsis"/>
+										</RadioButton>
+										<RadioButton Grid.Column="3" VerticalAlignment="Top"
+													 IsChecked="{Binding UseNew}">
+											<TextBlock Text="{Binding NewValue}" TextWrapping="Wrap"
+													   MaxLines="8" TextTrimming="CharacterEllipsis"/>
+										</RadioButton>
+									</Grid>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+					</ScrollViewer>
+
+					<TextBlock Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+							   Opacity="0.6" Text="Дані у формі збігаються з IGDB"
+							   IsVisible="{Binding IsUpToDate}"/>
+				</Grid>
+
+				<!-- Bottom action buttons -->
+				<Border Grid.Row="1" Padding="16,12"
+						BorderBrush="{DynamicResource SidebarBorder}" BorderThickness="0,1,0,0">
+					<Grid ColumnDefinitions="Auto,*,Auto">
+						<Button Grid.Column="0" Content="Шукати іншу гру"
+								Command="{Binding SearchAnotherCommand}"
+								IsVisible="{Binding IsComparePage}"/>
+						<StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+							<Button Content="Скасувати" Command="{Binding CancelCommand}"/>
+							<Button Content="Вибрати" Command="{Binding ChooseCommand}"
+									IsVisible="{Binding IsSearchPage}"/>
+							<Button Content="Застосувати" Command="{Binding ApplyCommand}"
+									IsVisible="{Binding IsComparePage}"/>
+						</StackPanel>
+					</Grid>
+				</Border>
+			</Grid>
+		</Panel>
+	</LayoutTransformControl>
+</Window>

@@ -20,6 +20,9 @@ namespace Game_Catalog.ViewModels
     {
         private const string NotSetText = "Не вказано";
 
+        /// <summary> Longest description the form accepts. </summary>
+        public const int DescriptionMaxLength = 1000;
+
         /// <summary> Title of the game. </summary>
         [Required(ErrorMessage = "Назва не може бути порожньою")]
         [MinLength(2, ErrorMessage = "Назва занадто коротка")]
@@ -54,7 +57,7 @@ namespace Game_Catalog.ViewModels
         public NumericField PersonalRating { get; } = new(isInteger: true, 1, 10, "Оцінка");
 
         /// <summary> Description of the game. </summary>
-        [MaxLength(1000, ErrorMessage = "Опис не може перевищувати 1000 символів")]
+        [MaxLength(DescriptionMaxLength, ErrorMessage = "Опис не може перевищувати 1000 символів")]
         [NotifyDataErrorInfo]
         [ObservableProperty]
         private string _description = string.Empty;
@@ -209,6 +212,12 @@ namespace Game_Catalog.ViewModels
         /// <summary> Main game of a DLC; null for a standalone game. </summary>
         private readonly int? _parentGameId;
 
+        /// <summary> The IGDB game the metadata was taken from; null if never. Saved together with the game. </summary>
+        private ExternalLink? _igdbLink;
+
+        /// <summary> Metadata can be loaded only with the IGDB keys set in the settings. </summary>
+        public bool CanLoadMetadata => IgdbService.HasKeys;
+
         /// <summary> Initializes the dialog for adding a new game. </summary>
         public AddGameViewModel()
         {
@@ -261,6 +270,37 @@ namespace Game_Catalog.ViewModels
             Genres.SetChecked(game.Genres.Select(g => g.GenreId));
             Platforms.SetChecked(game.Platforms.Select(p => p.PlatformId));
             Tags.SetChecked(game.Tags.Select(t => t.TagId));
+            LoadIgdbLink(game.GameId);
+        }
+
+        /// <summary> Loads the IGDB game of an existing game, so its metadata opens without a search. </summary>
+        private void LoadIgdbLink(int gameId)
+        {
+            try
+            {
+                _igdbLink = GameRepository.GetIgdbLink(gameId);
+            }
+            catch (DatabaseException ex)
+            {
+                _ = ShowErrorAsync("Помилка завантаження даних IGDB", ex);
+            }
+        }
+
+        /// <summary>
+        /// Takes metadata from IGDB into the form. Nothing is saved until the game is saved;
+        /// the IGDB game is remembered for the next time.
+        /// </summary>
+        [RelayCommand(CanExecute = nameof(CanLoadMetadata))]
+        private async Task LoadMetadataAsync()
+        {
+            var result = await Dialogs.Current.ShowIgdbMetadataAsync(
+                new IgdbMetadataRequest(Title, ReleaseYear.IntValue, Description, _igdbLink?.ExternalId));
+            if (result == null) return;
+
+            if (result.Title != null) Title = result.Title;
+            if (result.Year != null) ReleaseYear.SetValue(result.Year);
+            if (result.Description != null) Description = result.Description;
+            _igdbLink = result.Link;
         }
 
         private void LoadStudios()
@@ -587,6 +627,7 @@ namespace Game_Catalog.ViewModels
             IconPath = IsDlc ? string.Empty : StoredOrPrevious(IconPath, _source?.IconPath),
             AddedAt = _source?.AddedAt ?? DateTime.Now,
             IsArchived = _source?.IsArchived ?? false,
+            IgdbLink = _igdbLink,
             Genres = IsDlc ? new() : Genres.CheckedOptions
                 .Select(o => new Genre { GenreId = o.Id, GenreName = o.Name }).ToList(),
             Platforms = IsDlc ? new() : Platforms.CheckedOptions

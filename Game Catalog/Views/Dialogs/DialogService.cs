@@ -279,6 +279,18 @@ public sealed class DialogService : IDialogService
     }
 
     /// <inheritdoc/>
+    public async Task<IgdbMetadataResult?> ShowIgdbMetadataAsync(IgdbMetadataRequest request)
+    {
+        if (Owner is not { } owner) return null;
+
+        var vm = new IgdbMetadataViewModel(request);
+        var shown = new IgdbMetadataWindow { DataContext = vm }.ShowDialog(owner);
+        _ = vm.StartAsync();
+        await shown;
+        return vm.Result;
+    }
+
+    /// <inheritdoc/>
     public async Task<PlaySession?> ShowSessionEditorAsync(PlaySession? session = null, int? presetGameId = null, bool askForEnd = false)
     {
         if (Owner is not { } owner) return null;

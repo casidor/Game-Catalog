@@ -41,6 +41,26 @@ namespace Game_Catalog.Validation
                 ? string.Empty
                 : text.Replace("\r\n", "\n").Replace('\r', '\n').Trim();
 
+        /// <summary>
+        /// Shortens text to the given length, ending with the last whole sentence that fits.
+        /// If that would leave less than half, cuts at the last space instead and adds an ellipsis.
+        /// </summary>
+        public static string Shorten(string text, int maxLength)
+        {
+            if (text.Length <= maxLength) return text;
+
+            // A sentence ends with . ! or ? followed by whitespace, so "v1.5" is not an end
+            for (var i = maxLength - 1; i >= maxLength / 2; i--)
+            {
+                if (text[i] is '.' or '!' or '?' && char.IsWhiteSpace(text[i + 1]))
+                    return text[..(i + 1)];
+            }
+
+            var space = text.LastIndexOf(' ', maxLength - 2);
+            var cut = space > 0 ? text[..space] : text[..(maxLength - 1)];
+            return cut.TrimEnd() + "…";
+        }
+
         /// <summary> True when the text has at least one letter or digit, so a name such as "---" is rejected. </summary>
         public static bool HasLetterOrDigit(string text) =>
             text.Any(char.IsLetterOrDigit);

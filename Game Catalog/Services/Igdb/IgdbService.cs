@@ -1,11 +1,15 @@
-﻿using Game_Catalog.Models;
+﻿using Avalonia.Media.Imaging;
+using Game_Catalog.Models;
 using IGDB;
-using IGDB.Models;
 using RestEase;
 using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
+using IgdbGame = IGDB.Models.Game;
 
 namespace Game_Catalog.Services
 {
@@ -17,6 +21,12 @@ namespace Game_Catalog.Services
     {
         /// <summary> Host that issues access tokens; failures there mean wrong keys or Twitch being down. </summary>
         private const string TwitchHost = "id.twitch.tv";
+
+        /// <summary> How many games one search returns. </summary>
+        private const int SearchLimit = 20;
+
+        /// <summary> Client for cover thumbnails; they come from the image server, not the API, so the rate limit does not apply. </summary>
+        private static readonly HttpClient ImageHttp = new() { Timeout = TimeSpan.FromSeconds(15) };
 
         private static IGDBClient? _client;
         private static string? _clientId;
@@ -30,7 +40,65 @@ namespace Game_Catalog.Services
 
         /// <summary> Makes the smallest request to IGDB. Throws IgdbException when it fails. </summary>
         public static Task TestConnectionAsync() =>
-            RunAsync(client => client.QueryAsync<IGDB.Models.Game>(IGDBClient.Endpoints.Games, "fields id; limit 1;"));
+            RunAsync(client => client.QueryAsync<IgdbGame>(IGDBClient.Endpoints.Games, "fields id; limit 1;"));
+
+        /// <summary> Finds games by name, most relevant first. Throws IgdbException when the request fails. </summary>
+        public static async Task<IReadOnlyList<IgdbSearchResult>> SearchAsync(string text)
+        {
+            var query = $"search \"{RemoveQuotes(text)}\"; " +
+                        "fields name, first_release_date, cover.image_id, platforms.name, " +
+                        "involved_companies.developer, involved_companies.company.name; " +
+                        $"limit {SearchLimit};";
+
+            var games = await RunAsync(client => client.QueryAsync<IgdbGame>(IGDBClient.Endpoints.Games, query));
+
+            return games.Select(g => new IgdbSearchResult(
+                g.Id ?? 0,
+                g.Name ?? string.Empty,
+                g.FirstReleaseDate?.Year,
+                g.Cover?.Value?.ImageId,
+                g.InvolvedCompanies?.Values?
+                    .Where(c => c.Developer == true)
+                    .Select(c => c.Company?.Value?.Name)
+                    .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name)),
+                string.Join(", ", g.Platforms?.Values?
+                    .Select(p => p.Name)
+                    .Where(name => !string.IsNullOrWhiteSpace(name)) ?? Enumerable.Empty<string>())))
+                .ToList();
+        }
+
+        /// <summary> Loads the metadata of one game by its IGDB id. Throws IgdbException when it fails or the game is gone. </summary>
+        public static async Task<IgdbGameData> GetGameAsync(long id)
+        {
+            var games = await RunAsync(client => client.QueryAsync<IgdbGame>(IGDBClient.Endpoints.Games,
+                $"fields name, first_release_date, summary, url; where id = {id};"));
+
+            var game = games.FirstOrDefault()
+                ?? throw new IgdbException("Гру не знайдено в IGDB. Можливо, її видалили, тож знайдіть іншу.");
+
+            return new IgdbGameData(game.Id ?? id, game.Name ?? string.Empty,
+                game.FirstReleaseDate?.Year, game.Summary, game.Url);
+        }
+
+        /// <summary> Downloads a small cover by its image id. Returns null on any failure: a missing thumbnail is not an error. </summary>
+        public static async Task<Bitmap?> LoadCoverThumbnailAsync(string imageId)
+        {
+            try
+            {
+                var url = "https:" + ImageHelper.GetImageUrl(imageId, ImageSize.CoverSmall, retina: true);
+                var bytes = await ImageHttp.GetByteArrayAsync(url);
+                using var stream = new MemoryStream(bytes);
+                return new Bitmap(stream);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary> Quotes would end the search string of the query, so they are replaced with spaces. </summary>
+        private static string RemoveQuotes(string text) =>
+            text.Replace('"', ' ').Replace('\\', ' ').Trim();
 
         /// <summary> Runs a request with the current client and turns its failures into IgdbException. </summary>
         private static async Task<T> RunAsync<T>(Func<IGDBClient, Task<T>> request)
