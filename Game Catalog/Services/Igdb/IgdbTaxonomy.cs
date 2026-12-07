@@ -90,6 +90,7 @@ namespace Game_Catalog.Services
             ["port"] = "Порт",                          // Port
             ["fork"] = "Відгалуження",                  // Fork
             ["pack"] = "Пак",                           // Pack
+            ["packaddon"] = "Пак",                      // Pack / Addon
             ["update"] = "Оновлення"                    // Update
         };
 

@@ -44,6 +44,27 @@ namespace Game_Catalog.ViewModels
 
         public bool HasStudioRow => StudioRow != null;
 
+        /// <summary> Cover and background offered by IGDB, on their own tab. </summary>
+        public ObservableCollection<MetadataImageRow> Images { get; } = new();
+
+        /// <summary> Selected tab of the comparison page: 0 = data, 1 = media. </summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(IsDataTab), nameof(IsMediaTab))]
+        private int _compareTabIndex;
+
+        public bool IsDataTab => CompareTabIndex == 0;
+        public bool IsMediaTab => CompareTabIndex == 1;
+
+        /// <summary> True when IGDB has pictures; otherwise there is no media tab. </summary>
+        public bool HasMedia => Images.Count > 0;
+
+        /// <summary> Progress or an error of downloading the chosen images. </summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(HasApplyStatus))]
+        private string? _applyStatus;
+
+        public bool HasApplyStatus => ApplyStatus != null;
+
         [ObservableProperty]
         [NotifyCanExecuteChangedFor(nameof(SearchCommand))]
         private string _query;
@@ -150,10 +171,41 @@ namespace Game_Catalog.ViewModels
             return Results.Count == 0 ? SearchAsync() : Task.CompletedTask;
         }
 
+        /// <summary>
+        /// Downloads the chosen images to temporary files and returns everything chosen to the editor.
+        /// If a download fails, the dialog stays open with the error.
+        /// </summary>
         [RelayCommand(CanExecute = nameof(CanApply))]
-        private void Apply()
+        private async Task ApplyAsync()
         {
             var game = _game!;
+            var coverId = Images.FirstOrDefault(i => i.Label == CoverLabel)?.Chosen();
+            var backgroundId = Images.FirstOrDefault(i => i.Label == BackgroundLabel)?.Chosen();
+            string? cover = null, background = null;
+
+            if (coverId != null || backgroundId != null)
+            {
+                IsBusy = true;
+                ApplyStatus = "Завантаження зображень…";
+                try
+                {
+                    if (coverId != null)
+                        cover = await ImageDownloader.DownloadAsync(IgdbService.CoverUrl(coverId));
+                    if (backgroundId != null)
+                        background = await ImageDownloader.DownloadAsync(IgdbService.BackgroundUrl(backgroundId));
+                }
+                catch (InvalidOperationException ex)
+                {
+                    ApplyStatus = ex.Message;
+                    return;
+                }
+                finally
+                {
+                    IsBusy = false;
+                }
+                ApplyStatus = null;
+            }
+
             var link = new ExternalLink
             {
                 ExternalId = ToIgdbId(game.Id),
@@ -168,7 +220,9 @@ namespace Game_Catalog.ViewModels
                 ChosenList(GenresLabel),
                 ChosenList(PlatformsLabel),
                 ChosenList(TagsLabel),
-                StudioRow?.Chosen()?.StudioId);
+                StudioRow?.Chosen()?.StudioId,
+                cover,
+                background);
             CloseRequested?.Invoke();
         }
 
@@ -243,6 +297,8 @@ namespace Game_Catalog.ViewModels
         private const string GenresLabel = "Жанри";
         private const string PlatformsLabel = "Платформи";
         private const string TagsLabel = "Теги";
+        private const string CoverLabel = "Обкладинка";
+        private const string BackgroundLabel = "Фон";
 
         /// <summary>
         /// Fills the comparison page with what IGDB would change.
@@ -271,8 +327,11 @@ namespace Game_Catalog.ViewModels
             AddList(PlatformsLabel, _request.Platforms, game.Platforms, platforms, "(нова)", checkFound: false);
             AddList(TagsLabel, _request.Tags, game.Tags, tags, "(новий)", checkFound: true);
             StudioRow = BuildStudioRow(game.Developers, studios);
+            BuildImageRows(game);
 
             IsUpToDate = Fields.Count == 0 && Lists.Count == 0 && StudioRow == null;
+            CompareTabIndex = 0;
+            ApplyStatus = null;
             ApplyCommand.NotifyCanExecuteChanged();
             IsComparePage = true;
         }
@@ -335,6 +394,33 @@ namespace Game_Catalog.ViewModels
                 options.Add(new StudioOption(developer, studio));
             }
             return options.Count == 0 ? null : new MetadataStudioRow(_request.Studio, options);
+        }
+
+        /// <summary>
+        /// Rows of the media tab. IGDB pictures are preferred, except when the metadata comes again
+        /// from the same IGDB game and the form already has an image: it is most likely that very picture.
+        /// </summary>
+        private void BuildImageRows(IgdbGameData game)
+        {
+            Images.Clear();
+            var sameGame = ToIgdbId(game.Id) == _request.IgdbId;
+
+            if (game.CoverImageId != null)
+                AddImageRow(CoverLabel, _request.CoverPath, new[] { game.CoverImageId }, sameGame,
+                    96, 136, IgdbService.LoadCoverThumbnailAsync);
+
+            if (_request.HasBackground && game.BackgroundImageIds.Count > 0)
+                AddImageRow(BackgroundLabel, _request.BackgroundPath, game.BackgroundImageIds, sameGame,
+                    144, 81, IgdbService.LoadBackgroundThumbnailAsync);
+
+            OnPropertyChanged(nameof(HasMedia));
+        }
+
+        private void AddImageRow(string label, string currentPath, IReadOnlyList<string> imageIds, bool keepCurrent,
+            double width, double height, Func<string, Task<Avalonia.Media.Imaging.Bitmap?>> load)
+        {
+            var fromIgdb = imageIds.Select(id => ImageOption.FromIgdb(id, load)).ToList();
+            Images.Add(new MetadataImageRow(label, ImageOption.FromForm(currentPath), fromIgdb, keepCurrent, width, height));
         }
 
         /// <summary> The value from IGDB if it is chosen for the field, otherwise null. </summary>

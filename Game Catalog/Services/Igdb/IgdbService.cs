@@ -27,6 +27,9 @@ namespace Game_Catalog.Services
         /// <summary> How many games one search returns. </summary>
         private const int SearchLimit = 20;
 
+        /// <summary> How many screenshots are offered as a background, after all artworks. </summary>
+        private const int ScreenshotLimit = 10;
+
         /// <summary> Client for cover thumbnails; they come from the image server, not the API, so the rate limit does not apply. </summary>
         private static readonly HttpClient ImageHttp = new() { Timeout = TimeSpan.FromSeconds(15) };
 
@@ -79,7 +82,8 @@ namespace Game_Catalog.Services
                 "involved_companies.developer, involved_companies.porting, involved_companies.supporting, " +
                 "involved_companies.company.name, involved_companies.company.start_date, " +
                 "involved_companies.company.country, involved_companies.company.websites.url, " +
-                "involved_companies.company.websites.type.type; " +
+                "involved_companies.company.websites.type.type, " +
+                "cover.image_id, artworks.image_id, screenshots.image_id; " +
                 $"where id = {id};"));
 
             var game = games.FirstOrDefault()
@@ -107,15 +111,41 @@ namespace Game_Catalog.Services
                         OfficialWebsite(c.Websites?.Values)))
                     .GroupBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
                     .Select(g => g.First())
+                    .ToList(),
+                game.Cover?.Value?.ImageId,
+                ImageIds(game.Artworks?.Values?.Select(a => a.ImageId))
+                    .Concat(ImageIds(game.Screenshots?.Values?.Select(s => s.ImageId)).Take(ScreenshotLimit))
+                    .Distinct()
                     .ToList());
         }
 
         /// <summary> Downloads a small cover by its image id. Returns null on any failure: a missing thumbnail is not an error. </summary>
-        public static async Task<Bitmap?> LoadCoverThumbnailAsync(string imageId)
+        public static Task<Bitmap?> LoadCoverThumbnailAsync(string imageId) =>
+            LoadPreviewAsync(imageId, ImageSize.CoverSmall);
+
+        /// <summary> Downloads a small picture for a background option. Returns null on any failure. </summary>
+        public static Task<Bitmap?> LoadBackgroundThumbnailAsync(string imageId) =>
+            LoadPreviewAsync(imageId, ImageSize.ScreenshotMed);
+
+        /// <summary> Address of the cover in the size kept in the library. </summary>
+        public static string CoverUrl(string imageId) => ImageUrl(imageId, ImageSize.CoverBig, retina: true);
+
+        /// <summary> Address of a background in the size kept in the library. </summary>
+        public static string BackgroundUrl(string imageId) => ImageUrl(imageId, ImageSize.HD1080, retina: false);
+
+        /// <summary> The library builds addresses without the scheme, as in "//images.igdb.com/...". </summary>
+        private static string ImageUrl(string imageId, ImageSize size, bool retina) =>
+            "https:" + ImageHelper.GetImageUrl(imageId, size, retina);
+
+        private static IEnumerable<string> ImageIds(IEnumerable<string?>? ids) =>
+            ids?.Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id!) ?? Enumerable.Empty<string>();
+
+        /// <summary> Downloads a picture to show in the dialog only; it is never saved. </summary>
+        private static async Task<Bitmap?> LoadPreviewAsync(string imageId, ImageSize size)
         {
             try
             {
-                var url = "https:" + ImageHelper.GetImageUrl(imageId, ImageSize.CoverSmall, retina: true);
+                var url = ImageUrl(imageId, size, retina: true);
                 var bytes = await ImageHttp.GetByteArrayAsync(url);
                 using var stream = new MemoryStream(bytes);
                 return new Bitmap(stream);

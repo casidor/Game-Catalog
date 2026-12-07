@@ -300,8 +300,14 @@ namespace Game_Catalog.ViewModels
                 IsDlc ? null : ToItems(Genres),
                 IsDlc ? null : ToItems(Platforms),
                 IsDlc ? null : ToItems(Tags),
-                SelectedStudio));
+                SelectedStudio,
+                CoverImagePath,
+                BackgroundImagePath,
+                HasBackground: !IsDlc));
             if (result == null) return;
+
+            if (result.CoverPath != null) SetImage(ImageKind.Cover, result.CoverPath);
+            if (result.BackgroundPath != null) SetImage(ImageKind.Background, result.BackgroundPath);
 
             if (result.Title != null) Title = result.Title;
             if (result.Year != null) ReleaseYear.SetValue(result.Year);
