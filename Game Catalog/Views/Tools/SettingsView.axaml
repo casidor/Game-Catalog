@@ -9,6 +9,17 @@
 			<Setter Property="FontSize" Value="14"/>
 			<Setter Property="Opacity" Value="0.6"/>
 		</Style>
+		<Style Selector="TextBlock.hint">
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Opacity" Value="0.6"/>
+			<Setter Property="TextWrapping" Value="Wrap"/>
+		</Style>
+		<Style Selector="TextBlock.connected">
+			<Setter Property="Foreground" Value="{DynamicResource GoalBadgeCompletedForeground}"/>
+		</Style>
+		<Style Selector="TextBlock.failed">
+			<Setter Property="Foreground" Value="{DynamicResource SystemControlErrorTextForegroundBrush}"/>
+		</Style>
 	</UserControl.Styles>
 
 	<Grid RowDefinitions="Auto,*">
@@ -29,6 +40,7 @@
 					</TabStrip.Styles>
 					<TabStripItem Content="Загальні"/>
 					<TabStripItem Content="Сховище"/>
+					<TabStripItem Content="Інтеграції"/>
 				</TabStrip>
 			</Grid>
 		</Border>
@@ -74,6 +86,34 @@
 				<Button Content="Очистити невикористані"
 						Command="{Binding Storage.CleanUnusedCommand}"/>
 			</StackPanel>
+		</StackPanel>
+
+		<!-- Integrations tab: keys are saved as they are typed -->
+		<StackPanel Grid.Row="1" Margin="16,4,16,16" Spacing="8"
+					MaxWidth="400" HorizontalAlignment="Left"
+					IsVisible="{Binding IsIntegrationsTab}">
+			<TextBlock Classes="sectionCaption" Text="IGDB"/>
+			<TextBlock Classes="hint"
+					   Text="Метадані ігор: опис, рік випуску, розробник, жанри й обкладинки."/>
+
+			<TextBlock Text="Client ID" Margin="0,8,0,0"/>
+			<TextBox Text="{Binding Integrations.IgdbClientId}"/>
+
+			<TextBlock Text="Client Secret"/>
+			<TextBox Text="{Binding Integrations.IgdbClientSecret}"
+					 PasswordChar="•" Classes="revealPasswordButton"/>
+			<TextBlock Classes="hint"
+					   Text="Ключі зберігаються лише на цьому комп'ютері, у файлі налаштувань."/>
+
+			<HyperlinkButton Padding="0" Content="Як отримати ключі"
+							 NavigateUri="https://api-docs.igdb.com/#account-creation"/>
+
+			<Button Content="Перевірити з'єднання" Margin="0,8,0,0"
+					Command="{Binding Integrations.CheckIgdbCommand}"/>
+			<TextBlock Text="{Binding Integrations.IgdbStatusText}"
+					   TextWrapping="Wrap"
+					   Classes.connected="{Binding Integrations.IsIgdbConnected}"
+					   Classes.failed="{Binding Integrations.IsIgdbFailed}"/>
 		</StackPanel>
 	</Grid>
 </UserControl>

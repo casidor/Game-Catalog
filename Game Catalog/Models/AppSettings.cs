@@ -13,5 +13,8 @@
 
         /// <summary>Scale of the interface: 1 is 100 %.</summary>
         public double UiScale { get; set; } = 1.0;
+
+        /// <summary>Keys for IGDB.</summary>
+        public IgdbSettings Igdb { get; set; } = new();
     }
 }
