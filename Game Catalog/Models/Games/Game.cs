@@ -120,5 +120,11 @@ namespace Game_Catalog.Models
 
         /// <summary> Tags of the game. </summary>
         public List<Tag> Tags { get; set; } = new();
+
+        /// <summary>
+        /// The game in IGDB the metadata was taken from. Loaded only for the editor;
+        /// null means the stored record, if any, is left as it is.
+        /// </summary>
+        public ExternalLink? IgdbLink { get; set; }
     }
 }

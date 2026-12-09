@@ -5,6 +5,7 @@ using Game_Catalog.Models;
 using Game_Catalog.Services;
 using Game_Catalog.Validation;
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel.DataAnnotations;
 using System.IO;
@@ -19,6 +20,9 @@ namespace Game_Catalog.ViewModels
     public partial class AddGameViewModel : ViewModelBase
     {
         private const string NotSetText = "Не вказано";
+
+        /// <summary> Longest description the form accepts. </summary>
+        public const int DescriptionMaxLength = 1000;
 
         /// <summary> Title of the game. </summary>
         [Required(ErrorMessage = "Назва не може бути порожньою")]
@@ -54,7 +58,7 @@ namespace Game_Catalog.ViewModels
         public NumericField PersonalRating { get; } = new(isInteger: true, 1, 10, "Оцінка");
 
         /// <summary> Description of the game. </summary>
-        [MaxLength(1000, ErrorMessage = "Опис не може перевищувати 1000 символів")]
+        [MaxLength(DescriptionMaxLength, ErrorMessage = "Опис не може перевищувати 1000 символів")]
         [NotifyDataErrorInfo]
         [ObservableProperty]
         private string _description = string.Empty;
@@ -209,6 +213,12 @@ namespace Game_Catalog.ViewModels
         /// <summary> Main game of a DLC; null for a standalone game. </summary>
         private readonly int? _parentGameId;
 
+        /// <summary> The IGDB game the metadata was taken from; null if never. Saved together with the game. </summary>
+        private ExternalLink? _igdbLink;
+
+        /// <summary> Metadata can be loaded only with the IGDB keys set in the settings. </summary>
+        public bool CanLoadMetadata => IgdbService.HasKeys;
+
         /// <summary> Initializes the dialog for adding a new game. </summary>
         public AddGameViewModel()
         {
@@ -261,6 +271,108 @@ namespace Game_Catalog.ViewModels
             Genres.SetChecked(game.Genres.Select(g => g.GenreId));
             Platforms.SetChecked(game.Platforms.Select(p => p.PlatformId));
             Tags.SetChecked(game.Tags.Select(t => t.TagId));
+            LoadIgdbLink(game.GameId);
+        }
+
+        /// <summary> Loads the IGDB game of an existing game, so its metadata opens without a search. </summary>
+        private void LoadIgdbLink(int gameId)
+        {
+            try
+            {
+                _igdbLink = GameRepository.GetIgdbLink(gameId);
+            }
+            catch (DatabaseException ex)
+            {
+                _ = ShowErrorAsync("Помилка завантаження даних IGDB", ex);
+            }
+        }
+
+        /// <summary>
+        /// Takes metadata from IGDB into the form. Nothing is saved until the game is saved;
+        /// the IGDB game is remembered for the next time.
+        /// </summary>
+        [RelayCommand(CanExecute = nameof(CanLoadMetadata))]
+        private async Task LoadMetadataAsync()
+        {
+            // A DLC has no genres, platforms and tags, so the lists are not offered for it
+            var result = await Dialogs.Current.ShowIgdbMetadataAsync(new IgdbMetadataRequest(
+                Title, ReleaseYear.IntValue, Description, _igdbLink?.ExternalId,
+                IsDlc ? null : ToItems(Genres),
+                IsDlc ? null : ToItems(Platforms),
+                IsDlc ? null : ToItems(Tags),
+                SelectedStudio,
+                CoverImagePath,
+                BackgroundImagePath,
+                HasBackground: !IsDlc,
+                ParentIgdbId: LoadParentIgdbId()));
+            if (result == null) return;
+
+            if (result.CoverPath != null) SetImage(ImageKind.Cover, result.CoverPath);
+            if (result.BackgroundPath != null) SetImage(ImageKind.Background, result.BackgroundPath);
+
+            if (result.Title != null) Title = result.Title;
+            if (result.Year != null) ReleaseYear.SetValue(result.Year);
+            if (result.Description != null) Description = result.Description;
+            _igdbLink = result.Link;
+
+            if (result.StudioId is { } studioId)
+            {
+                // The studio may have just been added from the dialog, so the list is read again
+                LoadStudios();
+                SelectedStudio = Studios.FirstOrDefault(s => s.StudioId == studioId) ?? SelectedStudio;
+            }
+
+            try
+            {
+                ApplyItems(Genres, result.Genres,
+                    name => { var genre = new Genre { GenreName = name }; GenreRepository.Insert(genre); return genre.GenreId; },
+                    () => LoadGenres());
+                ApplyItems(Platforms, result.Platforms,
+                    name => { var platform = new Platform { PlatformName = name }; PlatformRepository.Insert(platform); return platform.PlatformId; },
+                    () => LoadPlatforms());
+                ApplyItems(Tags, result.Tags,
+                    name => { var tag = new Tag { TagName = name }; TagRepository.Insert(tag); return tag.TagId; },
+                    () => LoadTags());
+            }
+            catch (DatabaseException ex)
+            {
+                await ShowErrorAsync("Помилка додавання до довідника", ex);
+            }
+        }
+
+        /// <summary>
+        /// IGDB id of the main game when a DLC is edited, so the dialog can list its DLC.
+        /// A database error only costs this shortcut: the dialog then searches by title.
+        /// </summary>
+        private string? LoadParentIgdbId()
+        {
+            if (_parentGameId is not { } parentId) return null;
+            try
+            {
+                return GameRepository.GetIgdbLink(parentId)?.ExternalId;
+            }
+            catch (DatabaseException)
+            {
+                return null;
+            }
+        }
+
+        private static List<MetadataItem> ToItems(MultiSelectField field) =>
+            field.CheckedOptions.Select(o => new MetadataItem(o.Id, o.Name)).ToList();
+
+        /// <summary>
+        /// Makes the given items the selection of the field. New items are first added to the dictionary,
+        /// then the options are reloaded so they appear in the dropdown.
+        /// </summary>
+        private static void ApplyItems(MultiSelectField field, IReadOnlyList<MetadataItem>? items,
+            Func<string, int> create, Action reload)
+        {
+            if (items == null) return;
+
+            var ids = items.Select(item => item.Id ?? create(item.Name)).ToList();
+            if (ids.Any(id => !field.Contains(id)))
+                reload();
+            field.SetChecked(ids);
         }
 
         private void LoadStudios()
@@ -587,6 +699,7 @@ namespace Game_Catalog.ViewModels
             IconPath = IsDlc ? string.Empty : StoredOrPrevious(IconPath, _source?.IconPath),
             AddedAt = _source?.AddedAt ?? DateTime.Now,
             IsArchived = _source?.IsArchived ?? false,
+            IgdbLink = _igdbLink,
             Genres = IsDlc ? new() : Genres.CheckedOptions
                 .Select(o => new Genre { GenreId = o.Id, GenreName = o.Name }).ToList(),
             Platforms = IsDlc ? new() : Platforms.CheckedOptions

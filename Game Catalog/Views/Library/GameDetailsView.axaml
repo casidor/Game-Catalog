@@ -171,6 +171,23 @@
 							<TextBlock Grid.Column="0" Text="Жанри" Opacity="0.6"/>
 							<TextBlock Grid.Column="1" Text="{Binding GenresText, TargetNullValue={StaticResource NoValue}}" TextWrapping="Wrap"/>
 						</Grid>
+						<!-- Pages in IGDB and Steam; hidden when the game has none -->
+						<Grid ColumnDefinitions="130,*" IsVisible="{Binding HasLinks}">
+							<TextBlock Grid.Column="0" Text="Посилання" Opacity="0.6"/>
+							<ItemsControl Grid.Column="1" ItemsSource="{Binding Links}">
+								<ItemsControl.ItemsPanel>
+									<ItemsPanelTemplate>
+										<StackPanel Orientation="Horizontal" Spacing="12"/>
+									</ItemsPanelTemplate>
+								</ItemsControl.ItemsPanel>
+								<ItemsControl.ItemTemplate>
+									<DataTemplate x:DataType="vm:GameLink">
+										<HyperlinkButton Padding="0" Content="{Binding Name}"
+														 NavigateUri="{Binding Uri}" ToolTip.Tip="{Binding Uri}"/>
+									</DataTemplate>
+								</ItemsControl.ItemTemplate>
+							</ItemsControl>
+						</Grid>
 					</StackPanel>
 				</ScrollViewer>
 

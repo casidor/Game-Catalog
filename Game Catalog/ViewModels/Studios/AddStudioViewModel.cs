@@ -83,10 +83,13 @@ namespace Game_Catalog.ViewModels
             LoadGenres();
         }
 
-        /// <summary> Initializes the dialog for editing an existing studio. </summary>
+        /// <summary>
+        /// Initializes the dialog for editing an existing studio,
+        /// or for adding a new one filled in beforehand (its id is 0), e.g. from IGDB.
+        /// </summary>
         public AddStudioViewModel(Studio studio) : this()
         {
-            WindowTitle = "Редагувати студію";
+            WindowTitle = studio.StudioId == 0 ? "Додати студію" : "Редагувати студію";
             _studioId = studio.StudioId;
             StudioName = studio.StudioName;
             SelectedCountry = studio.Country;
