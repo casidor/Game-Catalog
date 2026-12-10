@@ -16,5 +16,8 @@
 
         /// <summary>Keys for IGDB.</summary>
         public IgdbSettings Igdb { get; set; } = new();
+
+        /// <summary>Key and profile for Steam.</summary>
+        public SteamSettings Steam { get; set; } = new();
     }
 }

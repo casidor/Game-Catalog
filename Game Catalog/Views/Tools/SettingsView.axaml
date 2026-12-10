@@ -171,6 +171,60 @@
 						</Grid>
 					</StackPanel>
 				</Border>
+
+				<!-- Steam -->
+				<Border Classes="settingsCard">
+					<StackPanel Spacing="8">
+						<Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+							<StackPanel Grid.Column="0" Spacing="2">
+								<TextBlock Classes="cardTitle" Text="Steam"/>
+								<TextBlock Classes="hint"
+										   Text="Бібліотека ігор, час гри та досягнення з профілю Steam."/>
+							</StackPanel>
+							<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"
+										VerticalAlignment="Top">
+								<Border Width="24" Height="24" CornerRadius="4" ClipToBounds="True"
+										IsVisible="{Binding Integrations.SteamAvatar, Converter={x:Static ObjectConverters.IsNotNull}}">
+									<Image Source="{Binding Integrations.SteamAvatar}" Stretch="UniformToFill"/>
+								</Border>
+								<TextBlock Classes="status" VerticalAlignment="Center"
+										   MaxWidth="260" TextTrimming="CharacterEllipsis"
+										   Text="{Binding Integrations.SteamStatusText}"
+										   Classes.connected="{Binding Integrations.IsSteamConnected}"
+										   Classes.failed="{Binding Integrations.IsSteamFailed}"/>
+							</StackPanel>
+						</Grid>
+
+						<TextBlock Text="API-ключ" Margin="0,8,0,0"/>
+						<TextBox Text="{Binding Integrations.SteamApiKey}"
+								 PasswordChar="•" Classes="revealPasswordButton"/>
+
+						<TextBlock Text="Профіль"/>
+						<TextBox Text="{Binding Integrations.SteamProfile}"/>
+						<TextBlock Classes="hint"
+								   Text="Посилання на профіль, назва з власної адреси профілю або SteamID64. Деталі ігор у профілі мають бути відкриті."/>
+
+						<StackPanel Spacing="8" IsVisible="{Binding Integrations.HasSteamId}">
+							<TextBlock Text="SteamID64"/>
+							<TextBox Text="{Binding Integrations.SteamId, Mode=OneWay}" IsReadOnly="True"/>
+						</StackPanel>
+
+						<TextBlock Classes="hint"
+								   Text="Ключ і профіль зберігаються лише на цьому комп'ютері, у файлі налаштувань."/>
+
+						<TextBlock Classes="failed" TextWrapping="Wrap"
+								   Text="{Binding Integrations.SteamErrorText}"
+								   IsVisible="{Binding Integrations.IsSteamFailed}"/>
+
+						<Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+							<HyperlinkButton Grid.Column="0" Padding="0" VerticalAlignment="Center"
+											 Content="Як отримати ключ"
+											 NavigateUri="https://steamcommunity.com/dev/apikey"/>
+							<Button Grid.Column="1" Content="Перевірити з'єднання"
+									Command="{Binding Integrations.CheckSteamCommand}"/>
+						</Grid>
+					</StackPanel>
+				</Border>
 			</StackPanel>
 		</ScrollViewer>
 	</Grid>
