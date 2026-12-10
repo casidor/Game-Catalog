@@ -5,7 +5,9 @@ using SteamWebAPI2.Exceptions;
 using SteamWebAPI2.Interfaces;
 using SteamWebAPI2.Utilities;
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
@@ -24,6 +26,9 @@ namespace Game_Catalog.Services
         /// </summary>
         private const ulong FirstSteamId = 0x0110000100000000UL;
         private const ulong LastSteamId = 0x01100001FFFFFFFFUL;
+
+        private const string HiddenGamesMessage =
+            "Список ігор у профілі приховано. У Steam відкрийте «Деталі ігор» у налаштуваннях приватності профілю.";
 
         private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
 
@@ -60,12 +65,45 @@ namespace Game_Catalog.Services
             var player = factory.CreateSteamWebInterface<PlayerService>(Http);
             var owned = (await RunAsync(() => player.GetOwnedGamesAsync(steamId, false, true, null))).Data;
             if (owned?.OwnedGames == null)
-                throw new SteamException(
-                    "Список ігор у профілі приховано. У Steam відкрийте «Деталі ігор» у налаштуваннях приватності профілю.");
+                throw new SteamException(HiddenGamesMessage);
 
             var avatar = string.IsNullOrWhiteSpace(summary.AvatarMediumUrl) ? null : summary.AvatarMediumUrl;
             return new SteamAccount(steamId, summary.Nickname, avatar, (int)owned.GameCount);
         }
+
+        /// <summary>
+        /// Lists the games of the profile from the settings, by name.
+        /// Free games that were played are included, as Steam shows them in the library.
+        /// Throws SteamException when the request fails or the games of the profile are hidden.
+        /// </summary>
+        public static async Task<IReadOnlyList<SteamOwnedGame>> GetOwnedGamesAsync()
+        {
+            if (!HasKeys)
+                throw new SteamException("Вкажіть API-ключ і профіль у налаштуваннях, вкладка «Інтеграції».");
+
+            var factory = new SteamWebInterfaceFactory(Keys.ApiKey!);
+            var steamId = await GetSteamIdAsync(factory);
+
+            var player = factory.CreateSteamWebInterface<PlayerService>(Http);
+            var owned = (await RunAsync(() => player.GetOwnedGamesAsync(steamId, true, true, null))).Data;
+            if (owned?.OwnedGames == null)
+                throw new SteamException(HiddenGamesMessage);
+
+            return owned.OwnedGames
+                .Where(g => !string.IsNullOrWhiteSpace(g.Name))
+                .Select(g => new SteamOwnedGame(
+                    g.AppId,
+                    g.Name.Trim(),
+                    (int)g.PlaytimeForever.TotalMinutes,
+                    g.PlaytimeLastTwoWeeks > TimeSpan.Zero,
+                    IconUrl(g.AppId, g.ImgIconUrl),
+                    g.HasCommunityVisibleStats))
+                .OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+        }
+
+        /// <summary> Address of the store page of a game. </summary>
+        public static string StorePageUrl(uint appId) => $"https://store.steampowered.com/app/{appId}/";
 
         /// <summary> Downloads the avatar to show in the settings only; it is never saved. Returns null on any failure. </summary>
         public static async Task<Bitmap?> LoadAvatarAsync(string url)
@@ -80,6 +118,23 @@ namespace Game_Catalog.Services
             {
                 return null;
             }
+        }
+
+        /// <summary> The library gives only the hash of the icon; the address is built from it. </summary>
+        private static string? IconUrl(uint appId, string? hash) =>
+            string.IsNullOrWhiteSpace(hash)
+                ? null
+                : $"https://media.steampowered.com/steamcommunity/public/images/apps/{appId}/{hash}.jpg";
+
+        /// <summary> The SteamID64 found by the last check; without one, it is found now and remembered. </summary>
+        private static async Task<ulong> GetSteamIdAsync(SteamWebInterfaceFactory factory)
+        {
+            if (Keys.SteamId is { } known) return known;
+
+            var steamId = await ResolveSteamIdAsync(factory, Keys.Profile!);
+            Keys.SteamId = steamId;
+            SettingsService.Save();
+            return steamId;
         }
 
         /// <summary>
