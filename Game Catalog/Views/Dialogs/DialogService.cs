@@ -291,6 +291,18 @@ public sealed class DialogService : IDialogService
     }
 
     /// <inheritdoc/>
+    public async Task<bool> ShowSteamImportAsync()
+    {
+        if (Owner is not { } owner) return false;
+
+        var vm = new SteamImportViewModel();
+        var shown = new SteamImportWindow { DataContext = vm }.ShowDialog(owner);
+        _ = vm.StartAsync();
+        await shown;
+        return vm.LibraryChanged;
+    }
+
+    /// <inheritdoc/>
     public async Task<PlaySession?> ShowSessionEditorAsync(PlaySession? session = null, int? presetGameId = null, bool askForEnd = false)
     {
         if (Owner is not { } owner) return null;

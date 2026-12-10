@@ -67,6 +67,9 @@ public interface IDialogService
     /// <summary> Shows the IGDB metadata dialog for the game editor. Returns the values to apply, or null if cancelled. </summary>
     Task<IgdbMetadataResult?> ShowIgdbMetadataAsync(IgdbMetadataRequest request);
 
+    /// <summary> Shows the import of the Steam library. Returns true when any game was imported or linked. </summary>
+    Task<bool> ShowSteamImportAsync();
+
     /// <summary> Shows the session editor. The editor saves the session itself; returns the saved session, or null if cancelled. </summary>
     /// <param name="session"> Session to edit, or null to add a new one. </param>
     /// <param name="presetGameId"> Game preselected for a new session, or null. </param>

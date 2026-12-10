@@ -35,8 +35,11 @@ namespace Game_Catalog.Services
     public sealed record SteamImportCandidate(SteamOwnedGame Game, SteamImportKind Kind, IgdbSteamMatch? Match,
         int? ExistingGameId, string? ExistingTitle, GameStatus Status);
 
-    /// <summary> Totals of a finished import and the reason for each skipped game. </summary>
-    public sealed record SteamImportSummary(int Imported, int Linked, IReadOnlyList<string> Skipped,
+    /// <summary>
+    /// Totals of a finished import and the reason for each skipped game.
+    /// NotDone counts the games left when the import was stopped.
+    /// </summary>
+    public sealed record SteamImportSummary(int Imported, int Linked, int NotDone, IReadOnlyList<string> Skipped,
         IReadOnlyList<string> WithoutImages);
 
     /// <summary>
@@ -99,7 +102,7 @@ namespace Game_Catalog.Services
 
         /// <summary>
         /// Imports the chosen games one by one, each in its own transaction, so a failed game does not undo the others.
-        /// Reports the number of games done after each one. Stops before the next game when cancelled.
+        /// Reports the number of games done after each one. When cancelled, finishes the current game and stops.
         /// </summary>
         public static async Task<SteamImportSummary> ImportAsync(IReadOnlyList<SteamImportCandidate> chosen,
             IProgress<int>? progress = null, CancellationToken ct = default)
@@ -116,7 +119,7 @@ namespace Game_Catalog.Services
 
             foreach (var candidate in chosen)
             {
-                ct.ThrowIfCancellationRequested();
+                if (ct.IsCancellationRequested) break;
                 var name = candidate.Game.Name;
 
                 try
@@ -135,7 +138,7 @@ namespace Game_Catalog.Services
 
                         case SteamImportKind.New:
                             usedIgdbIds[candidate.Match!.IgdbId] = name;
-                            if (!await ImportNewAsync(candidate, platform, ct))
+                            if (!await ImportNewAsync(candidate, platform))
                                 withoutImages.Add(name);
                             imported++;
                             break;
@@ -148,7 +151,7 @@ namespace Game_Catalog.Services
 
                 progress?.Report(++done);
             }
-            return new SteamImportSummary(imported, linked, skipped, withoutImages);
+            return new SteamImportSummary(imported, linked, chosen.Count - done, skipped, withoutImages);
         }
 
         /// <summary>
@@ -168,7 +171,7 @@ namespace Game_Catalog.Services
         /// Loads the IGDB metadata, writes the game and then its images.
         /// Returns false when the game was saved but some of its images were not.
         /// </summary>
-        private static async Task<bool> ImportNewAsync(SteamImportCandidate candidate, string platform, CancellationToken ct)
+        private static async Task<bool> ImportNewAsync(SteamImportCandidate candidate, string platform)
         {
             var steam = candidate.Game;
             var data = await IgdbService.GetGameAsync(candidate.Match!.IgdbId);
@@ -197,15 +200,15 @@ namespace Game_Catalog.Services
                 IgdbPageUrl = data.Url
             });
 
-            return await SaveImagesAsync(gameId, data, steam, ct);
+            return await SaveImagesAsync(gameId, data, steam);
         }
 
         /// <summary>
         /// Downloads the cover, the first background and the Steam icon into the folder of the game.
         /// A missing or failed image is skipped; returns false when any image failed.
+        /// Stopping the import does not interrupt this, so a game is never left half saved.
         /// </summary>
-        private static async Task<bool> SaveImagesAsync(int gameId, IgdbGameData data, SteamOwnedGame steam,
-            CancellationToken ct)
+        private static async Task<bool> SaveImagesAsync(int gameId, IgdbGameData data, SteamOwnedGame steam)
         {
             var allSaved = true;
 
@@ -214,7 +217,7 @@ namespace Game_Catalog.Services
                 if (url == null) return string.Empty;
                 try
                 {
-                    var temp = await ImageDownloader.DownloadAsync(url, ct);
+                    var temp = await ImageDownloader.DownloadAsync(url);
                     return MediaStore.ImportGameImage(temp, gameId, kind);
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)

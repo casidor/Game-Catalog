@@ -69,7 +69,7 @@ namespace Game_Catalog.Services
         private const int SteamBatchSize = 200;
 
         /// <summary>
-        /// Finds the IGDB games of the given Steam apps by their app ids, with the release year of each.
+        /// Finds the IGDB games of the given Steam apps by their app ids, with the year, cover and developer of each.
         /// Apps that IGDB does not know are absent from the result. Throws IgdbException when a request fails.
         /// </summary>
         public static async Task<IReadOnlyDictionary<uint, IgdbSteamMatch>> FindBySteamAppIdsAsync(
@@ -81,7 +81,9 @@ namespace Game_Catalog.Services
             {
                 var uids = string.Join(",", batch.Select(id => $"\"{id}\""));
                 var records = await RunAsync(client => client.QueryAsync<ExternalGame>(IGDBClient.Endpoints.ExternalGames,
-                    $"fields uid, game.first_release_date; " +
+                    "fields uid, game.first_release_date, game.cover.image_id, " +
+                    "game.involved_companies.developer, game.involved_companies.porting, " +
+                    "game.involved_companies.supporting, game.involved_companies.company.name; " +
                     $"where external_game_source = {SteamSourceId} & uid = ({uids}); limit 500;"));
 
                 // One app id can have several records (per platform or release); the first one is taken
@@ -89,7 +91,10 @@ namespace Game_Catalog.Services
                 {
                     if (!uint.TryParse(record.Uid, out var appId) || found.ContainsKey(appId)) continue;
                     if (record.Game?.Value is not { Id: long gameId } game) continue;
-                    found[appId] = new IgdbSteamMatch(gameId, game.FirstReleaseDate?.Year);
+                    found[appId] = new IgdbSteamMatch(gameId, game.FirstReleaseDate?.Year, game.Cover?.Value?.ImageId,
+                        MainDevelopers(game.InvolvedCompanies?.Values)
+                            .Select(c => c.Company?.Value?.Name)
+                            .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name)));
                 }
             }
             return found;

@@ -430,6 +430,14 @@ namespace Game_Catalog.ViewModels
             Load();
         }
 
+        /// <summary> Opens the import of the Steam library; the page reloads when any game was imported or linked. </summary>
+        [RelayCommand]
+        private async Task ImportSteamAsync()
+        {
+            if (await Dialogs.Current.ShowSteamImportAsync())
+                Load();
+        }
+
         /// <summary> Opens the editor for the given game; the editor saves it, then the page reloads. </summary>
         private async Task EditAsync(Game game)
         {
