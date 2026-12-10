@@ -125,7 +125,7 @@ namespace Game_Catalog.ViewModels
                 SortField = field;
                 SortDescending = false;
             }
-            Reload();
+            Reload(orderChanged: true);
         }
 
         public bool HasActiveFilter => !_applied.IsEmpty;
@@ -246,7 +246,8 @@ namespace Game_Catalog.ViewModels
         }
 
         /// <summary> Loads games matching the applied filter from the database, already in the chosen order. </summary>
-        private void Reload()
+        /// <param name="orderChanged"> True after a new sort: the rows are then replaced at once instead of synced one by one. </param>
+        private void Reload(bool orderChanged = false)
         {
             try
             {
@@ -263,14 +264,18 @@ namespace Game_Catalog.ViewModels
                 _ = ShowErrorAsync("Помилка завантаження ігор", ex);
             }
 
-            Rebuild();
+            Rebuild(orderChanged);
         }
 
         /// <summary> Rebuilds the rows from the loaded games, keeping the order returned by the database. </summary>
-        private void Rebuild()
+        private void Rebuild(bool orderChanged = false)
         {
             // Keeps the same games selected if they are still in the list.
-            Rows.SyncWith(_loaded.Select(g => new GameRow(g)).ToList(), r => r.Game.GameId, SelectedRows);
+            var rows = _loaded.Select(g => new GameRow(g)).ToList();
+            if (orderChanged)
+                Rows.ReplaceWith(rows, r => r.Game.GameId, SelectedRows);
+            else
+                Rows.SyncWith(rows, r => r.Game.GameId, SelectedRows);
 
             UpdateMatches();
 
@@ -332,7 +337,7 @@ namespace Game_Catalog.ViewModels
         private void SetSortField(GameSortField field)
         {
             SortField = field;
-            Reload();
+            Reload(orderChanged: true);
         }
 
         /// <summary> Sets ascending order. </summary>
@@ -340,7 +345,7 @@ namespace Game_Catalog.ViewModels
         private void SetAscending()
         {
             SortDescending = false;
-            Reload();
+            Reload(orderChanged: true);
         }
 
         /// <summary> Sets descending order. </summary>
@@ -348,7 +353,7 @@ namespace Game_Catalog.ViewModels
         private void SetDescending()
         {
             SortDescending = true;
-            Reload();
+            Reload(orderChanged: true);
         }
 
         /// <summary> Opens the filter panel showing the currently applied values. </summary>

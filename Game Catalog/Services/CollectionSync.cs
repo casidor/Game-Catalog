@@ -74,6 +74,33 @@ namespace Game_Catalog.Services
             }
         }
 
+        /// <summary>
+        /// Replaces all rows at once: clears the target and adds the source in its order, keeping the same rows selected.
+        /// Meant for a new sort, where the place of almost every row changes: SyncWith would then take out and insert
+        /// nearly every row in the middle of the list, and each such change makes the controls move all rows after it.
+        /// Adding to the end costs only the new row. The list scrolls back to the top, as expected after a new sort.
+        /// </summary>
+        /// <param name="selected"> Selection bound to the list control; rebuilt from the fresh rows. </param>
+        public static void ReplaceWith<T, TKey>(this ObservableCollection<T> target, IReadOnlyList<T> source,
+            Func<T, TKey> key, ICollection<T> selected)
+            where TKey : notnull
+        {
+            var selectedKeys = new HashSet<TKey>();
+            foreach (var item in selected)
+                selectedKeys.Add(key(item));
+
+            selected.Clear();
+            target.Clear();
+            foreach (var item in source)
+                target.Add(item);
+
+            foreach (var item in target)
+            {
+                if (selectedKeys.Contains(key(item)))
+                    selected.Add(item);
+            }
+        }
+
         /// <summary> Returns the index of the first row with the given key at or after start, or -1. </summary>
         private static int IndexOfKey<T, TKey>(ObservableCollection<T> target, TKey value, Func<T, TKey> key, int start)
             where TKey : notnull
