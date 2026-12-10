@@ -31,11 +31,34 @@
 					<Image Source="{Binding IconImage}" Stretch="Uniform"
 						   RenderOptions.BitmapInterpolationMode="HighQuality"/>
 				</Border>
-				<TextBlock Grid.Column="2" Text="{Binding Title}"
-						   FontSize="24" FontWeight="Bold"
-						   VerticalAlignment="Center"
-						   TextTrimming="CharacterEllipsis"
-						   Margin="12,0,16,0"/>
+				<!-- Title with the Steam badge right after it; a long title is cut, the badge stays -->
+				<Grid Grid.Column="2" ColumnDefinitions="*,Auto" HorizontalAlignment="Left"
+					  VerticalAlignment="Center" Margin="12,0,16,0">
+					<TextBlock Grid.Column="0" Text="{Binding Title}"
+							   FontSize="24" FontWeight="Bold"
+							   VerticalAlignment="Center"
+							   TextTrimming="CharacterEllipsis"/>
+
+					<!-- Steam badge in the look of a tag; opens the game in the Steam client.
+						 The link look of the theme (color, underline) is replaced by plain text -->
+					<HyperlinkButton Grid.Column="1" Padding="0" Margin="12,0,0,0"
+									 VerticalAlignment="Center"
+									 NavigateUri="{Binding SteamClientUri}"
+									 ToolTip.Tip="Відкрити гру в клієнті Steam"
+									 IsVisible="{Binding IsInSteam}">
+						<Border Padding="10,4" CornerRadius="12"
+								Background="{DynamicResource CardBackground}"
+								BorderBrush="{DynamicResource SidebarBorder}" BorderThickness="1">
+							<StackPanel Orientation="Horizontal" Spacing="6">
+								<PathIcon Data="{StaticResource SteamSymbol}" Width="16" Height="16"
+										  Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
+								<TextBlock Text="У бібліотеці Steam" VerticalAlignment="Center"
+										   TextDecorations="{x:Null}"
+										   Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
+							</StackPanel>
+						</Border>
+					</HyperlinkButton>
+				</Grid>
 
 				<!-- Search of the goals tab, shown only there -->
 				<StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" Margin="0,0,16,0"

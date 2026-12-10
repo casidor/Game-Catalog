@@ -45,7 +45,10 @@ namespace Game_Catalog.Data.Repositories
             {
                 using var connection = Db.Open();
                 var games = connection.Query<Game>($@"
-                    SELECT * FROM v_game x
+                    SELECT x.*,
+                           (SELECT e.external_id FROM GameExternalId e
+                            WHERE e.game_id = x.game_id AND e.provider_name = 'Steam') AS steam_app_id
+                    FROM v_game x
                     WHERE x.parent_game_id IS NULL
                       AND (@IsArchived IS NULL OR x.is_archived = @IsArchived)
                       AND (@GenreCount = 0 OR EXISTS (
@@ -120,8 +123,12 @@ namespace Game_Catalog.Data.Repositories
             Db.Run("Не вдалося завантажити гру", () =>
             {
                 using var connection = Db.Open();
-                var game = connection.QuerySingleOrDefault<Game>(
-                    "SELECT * FROM v_game WHERE game_id = @gameId", new { gameId });
+                var game = connection.QuerySingleOrDefault<Game>(@"
+                    SELECT x.*,
+                           (SELECT e.external_id FROM GameExternalId e
+                            WHERE e.game_id = x.game_id AND e.provider_name = 'Steam') AS steam_app_id
+                    FROM v_game x
+                    WHERE x.game_id = @gameId", new { gameId });
                 if (game != null)
                     LoadLinks(connection, new List<Game> { game });
                 return game;

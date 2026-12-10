@@ -154,6 +154,14 @@ namespace Game_Catalog.ViewModels
 
         public bool HasLinks => Links.Count > 0;
 
+        public bool IsInSteam => Game.IsInSteam;
+
+        /// <summary>
+        /// Store page of the game in the Steam client, opened from the Steam badge; null when the game is not in Steam.
+        /// The steam: scheme is handled by the installed client; the web page stays among the links.
+        /// </summary>
+        public Uri? SteamClientUri => Game.SteamAppId is { } appId ? new Uri($"steam://store/{appId}") : null;
+
         /// <summary> Reads the pages of the game. A failure only hides the links, the rest of the page stays. </summary>
         private void LoadLinks()
         {

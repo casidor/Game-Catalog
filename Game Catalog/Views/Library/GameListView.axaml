@@ -245,9 +245,17 @@
 										</Panel>
 										<Border Grid.Row="1" Padding="8,6"
 												Background="{Binding IsMatch, Converter={x:Static conv:SearchMatchBrushConverter.Instance}}">
-											<TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12"
-													   TextWrapping="Wrap" MaxLines="2"
-													   TextTrimming="CharacterEllipsis"/>
+											<!-- The Steam symbol takes the right corner, so the cover stays clear -->
+											<Grid ColumnDefinitions="*,Auto">
+												<TextBlock Grid.Column="0" Text="{Binding Title}" FontWeight="SemiBold" FontSize="12"
+														   TextWrapping="Wrap" MaxLines="2"
+														   TextTrimming="CharacterEllipsis"/>
+												<PathIcon Grid.Column="1" Data="{StaticResource SteamSymbol}"
+														  Width="20" Height="20" Margin="6,-2,0,-2"
+														  VerticalAlignment="Top"
+														  ToolTip.Tip="У бібліотеці Steam"
+														  IsVisible="{Binding IsInSteam}"/>
+											</Grid>
 										</Border>
 									</Grid>
 								</Border>
@@ -302,8 +310,20 @@
 				</DataGrid.ContextMenu>
 
 				<DataGrid.Columns>
-					<DataGridTextColumn Header="Назва" Width="2*" Binding="{ReflectionBinding Title}"
-										Tag="{x:Static models:GameSortField.Title}"/>
+					<DataGridTemplateColumn Header="Назва" Width="2*" SortMemberPath="Title"
+											Tag="{x:Static models:GameSortField.Title}">
+						<DataGridTemplateColumn.CellTemplate>
+							<DataTemplate x:DataType="vm:GameRow">
+								<Grid ColumnDefinitions="*,Auto" Margin="12,0" VerticalAlignment="Center">
+									<TextBlock Grid.Column="0" Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+									<PathIcon Grid.Column="1" Data="{StaticResource SteamSymbol}"
+											  Width="16" Height="16" Margin="6,0,0,0"
+											  ToolTip.Tip="У бібліотеці Steam"
+											  IsVisible="{Binding IsInSteam}"/>
+								</Grid>
+							</DataTemplate>
+						</DataGridTemplateColumn.CellTemplate>
+					</DataGridTemplateColumn>
 					<DataGridTextColumn Header="Студія" Width="*" Binding="{ReflectionBinding DeveloperName}"
 										CanUserSort="False"/>
 					<DataGridTextColumn Header="Жанри" Width="*" Binding="{ReflectionBinding GenresText, TargetNullValue={StaticResource NoValue}}"
