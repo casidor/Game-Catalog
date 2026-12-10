@@ -16,26 +16,32 @@ namespace Game_Catalog.ViewModels
     {
         [ObservableProperty]
         [NotifyCanExecuteChangedFor(nameof(CheckIgdbCommand))]
+        [NotifyPropertyChangedFor(nameof(IgdbStatusText))]
         private string _igdbClientId = SettingsService.Current.Igdb.ClientId ?? "";
 
         [ObservableProperty]
         [NotifyCanExecuteChangedFor(nameof(CheckIgdbCommand))]
+        [NotifyPropertyChangedFor(nameof(IgdbStatusText))]
         private string _igdbClientSecret = SettingsService.Current.Igdb.ClientSecret ?? "";
 
         [ObservableProperty]
-        [NotifyPropertyChangedFor(nameof(IgdbStatusText), nameof(IsIgdbConnected), nameof(IsIgdbFailed))]
+        [NotifyPropertyChangedFor(nameof(IgdbStatusText), nameof(IgdbErrorText), nameof(IsIgdbConnected), nameof(IsIgdbFailed))]
         private ConnectionState _igdbState;
 
         /// <summary> Message of the last failed check; set before the state changes to Failed. </summary>
         private string? _igdbError;
 
-        public string? IgdbStatusText => IgdbState switch
+        /// <summary> Short state shown in the header of the IGDB card. </summary>
+        public string IgdbStatusText => IgdbState switch
         {
             ConnectionState.Checking => "Перевірка…",
-            ConnectionState.Connected => "Підключено",
-            ConnectionState.Failed => _igdbError,
-            _ => null
+            ConnectionState.Connected => "✓ Підключено",
+            ConnectionState.Failed => "Помилка",
+            _ => CanCheckIgdb() ? "Не перевірено" : "Не налаштовано"
         };
+
+        /// <summary> Full message of the failed check, shown under the keys. </summary>
+        public string? IgdbErrorText => IgdbState == ConnectionState.Failed ? _igdbError : null;
 
         public bool IsIgdbConnected => IgdbState == ConnectionState.Connected;
         public bool IsIgdbFailed => IgdbState == ConnectionState.Failed;
