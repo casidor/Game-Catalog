@@ -35,6 +35,23 @@ namespace Game_Catalog.Data.Repositories
                 InsertLink(connection, null, gameId, "Steam", appId, pageUrl, playtimeMinutes);
             });
 
+        /// <summary> Writes the play time of the game in Steam, marked as synced now. </summary>
+        public static void UpdatePlaytime(int gameId, int playtimeMinutes) =>
+            Db.Run("Не вдалося оновити час гри зі Steam", () =>
+            {
+                using var connection = Db.Open();
+                connection.Execute(@"
+                    UPDATE GameExternalId
+                    SET source_playtime_minutes = @playtimeMinutes, last_synced_at = @syncedAt
+                    WHERE game_id = @gameId AND provider_name = 'Steam'",
+                    new
+                    {
+                        gameId,
+                        playtimeMinutes,
+                        syncedAt = DateTime.Now.ToString(DateFormat, CultureInfo.InvariantCulture)
+                    });
+            });
+
         /// <summary>
         /// Writes a new game with its studio, genres, tags, platforms and both links in one transaction
         /// and returns its id. Missing studio and dictionary items are created; images are written later.

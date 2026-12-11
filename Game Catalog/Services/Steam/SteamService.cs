@@ -102,6 +102,30 @@ namespace Game_Catalog.Services
                 .ToList();
         }
 
+        /// <summary>
+        /// Returns the play time of one game of the profile from the settings, in minutes,
+        /// or null when the profile does not own the game.
+        /// Throws SteamException when the request fails or the games of the profile are hidden.
+        /// </summary>
+        public static async Task<int?> GetPlaytimeAsync(uint appId)
+        {
+            if (!HasKeys)
+                throw new SteamException("Вкажіть API-ключ і профіль у налаштуваннях, вкладка «Інтеграції».");
+
+            var factory = new SteamWebInterfaceFactory(Keys.ApiKey!);
+            var steamId = await GetSteamIdAsync(factory);
+
+            // The whole list is asked for: with a filter, a game the profile does not own and hidden
+            // game details both come back without a list and could not be told apart
+            var player = factory.CreateSteamWebInterface<PlayerService>(Http);
+            var owned = (await RunAsync(() => player.GetOwnedGamesAsync(steamId, false, true, null))).Data;
+            if (owned?.OwnedGames == null)
+                throw new SteamException(HiddenGamesMessage);
+
+            var game = owned.OwnedGames.FirstOrDefault(g => g.AppId == appId);
+            return game == null ? null : (int)game.PlaytimeForever.TotalMinutes;
+        }
+
         /// <summary> Address of the store page of a game. </summary>
         public static string StorePageUrl(uint appId) => $"https://store.steampowered.com/app/{appId}/";
 

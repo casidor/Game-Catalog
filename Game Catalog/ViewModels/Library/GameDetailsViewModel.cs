@@ -167,6 +167,7 @@ namespace Game_Catalog.ViewModels
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(HasSteamPlayTime))]
         [NotifyPropertyChangedFor(nameof(SteamPlayTime))]
+        [NotifyPropertyChangedFor(nameof(SteamRefreshTip))]
         private ExternalLink? _steamLink;
 
         /// <summary> True when Steam gave a play time for the game. </summary>
@@ -175,6 +176,49 @@ namespace Game_Catalog.ViewModels
         /// <summary> Play time in Steam, for reference only: it is not counted in the play time or the statistics. </summary>
         public TimeSpan? SteamPlayTime =>
             SteamLink?.SourcePlaytimeMinutes is { } minutes ? TimeSpan.FromMinutes(minutes) : null;
+
+        /// <summary> Tip of the refresh button with the time the Steam play time was taken, so it is clear the value is a snapshot. </summary>
+        public string SteamRefreshTip =>
+            SteamLink?.LastSyncedAt is { } syncedAt
+                ? $"Оновити час зі Steam\nСтаном на {syncedAt:dd.MM.yyyy HH:mm}"
+                : "Оновити час зі Steam";
+
+        /// <summary> Takes the current play time of the game from Steam. On any failure the previous value stays. </summary>
+        [RelayCommand]
+        private async Task RefreshSteamPlayTimeAsync()
+        {
+            const string errorTitle = "Не вдалося оновити час зі Steam";
+            if (!uint.TryParse(Game.SteamAppId, out var appId)) return;
+
+            int? minutes;
+            try
+            {
+                minutes = await SteamService.GetPlaytimeAsync(appId);
+            }
+            catch (SteamException ex)
+            {
+                await Dialogs.Current.AlertAsync(errorTitle, ex.Message);
+                return;
+            }
+
+            if (minutes is not { } value)
+            {
+                await Dialogs.Current.AlertAsync(errorTitle, "Гри немає в бібліотеці профілю Steam із налаштувань.");
+                return;
+            }
+
+            try
+            {
+                SteamRepository.UpdatePlaytime(Game.GameId, value);
+            }
+            catch (DatabaseException ex)
+            {
+                await ShowErrorAsync(errorTitle, ex);
+                return;
+            }
+
+            LoadSteamLink();
+        }
 
         /// <summary> Reads the Steam record of the game. A failure only hides the Steam play time. </summary>
         private void LoadSteamLink()
