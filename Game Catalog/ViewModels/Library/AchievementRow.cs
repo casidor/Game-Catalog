@@ -1,15 +1,19 @@
-﻿using Game_Catalog.Models;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
+using Game_Catalog.Models;
 using System.Globalization;
 
 namespace Game_Catalog.ViewModels
 {
     /// <summary> One row of the achievements tab: an achievement plus the texts of its row. </summary>
-    public class AchievementRow
+    public partial class AchievementRow : ObservableObject
     {
         private static readonly CultureInfo Ukrainian = CultureInfo.GetCultureInfo("uk-UA");
 
         /// <summary> The achievement shown in this row. </summary>
         public Achievement Achievement { get; }
+
+        /// <summary> True when the row matches the search; matching rows are highlighted, none are hidden. </summary>
+        [ObservableProperty] private bool _isMatch;
 
         public string Name => Achievement.Name;
         public string? Description => Achievement.Description;
