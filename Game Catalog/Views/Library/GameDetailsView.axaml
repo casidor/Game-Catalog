@@ -190,7 +190,7 @@
 										   VerticalAlignment="Center"/>
 								<Button Content="↻" Padding="6,0" MinHeight="0" Background="Transparent"
 										VerticalAlignment="Center"
-										Command="{Binding RefreshSteamPlayTimeCommand}"
+										Command="{Binding SyncSteamCommand}"
 										ToolTip.Tip="{Binding SteamRefreshTip}"/>
 							</StackPanel>
 						</Grid>

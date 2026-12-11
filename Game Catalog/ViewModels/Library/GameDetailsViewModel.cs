@@ -177,39 +177,31 @@ namespace Game_Catalog.ViewModels
         public TimeSpan? SteamPlayTime =>
             SteamLink?.SourcePlaytimeMinutes is { } minutes ? TimeSpan.FromMinutes(minutes) : null;
 
-        /// <summary> Tip of the refresh button with the time the Steam play time was taken, so it is clear the value is a snapshot. </summary>
+        /// <summary> Tip of the sync button with the time of the last sync, so it is clear the values are a snapshot. </summary>
         public string SteamRefreshTip =>
             SteamLink?.LastSyncedAt is { } syncedAt
-                ? $"Оновити час зі Steam\nСтаном на {syncedAt:dd.MM.yyyy HH:mm}"
-                : "Оновити час зі Steam";
+                ? $"Синхронізувати зі Steam\nСтаном на {syncedAt:dd.MM.yyyy HH:mm}"
+                : "Синхронізувати зі Steam";
 
-        /// <summary> Takes the current play time of the game from Steam. On any failure the previous value stays. </summary>
+        /// <summary>
+        /// Takes the play time and the achievements of the game from Steam together. On a failure nothing changes;
+        /// icons that could not be downloaded stay empty and are tried again on the next sync.
+        /// </summary>
         [RelayCommand]
-        private async Task RefreshSteamPlayTimeAsync()
+        private async Task SyncSteamAsync()
         {
-            const string errorTitle = "Не вдалося оновити час зі Steam";
+            const string errorTitle = "Не вдалося синхронізувати зі Steam";
             if (!uint.TryParse(Game.SteamAppId, out var appId)) return;
 
-            int? minutes;
+            SteamSyncResult result;
             try
             {
-                minutes = await SteamService.GetPlaytimeAsync(appId);
+                result = await SteamSyncService.SyncGameAsync(Game.GameId, appId);
             }
             catch (SteamException ex)
             {
                 await Dialogs.Current.AlertAsync(errorTitle, ex.Message);
                 return;
-            }
-
-            if (minutes is not { } value)
-            {
-                await Dialogs.Current.AlertAsync(errorTitle, "Гри немає в бібліотеці профілю Steam із налаштувань.");
-                return;
-            }
-
-            try
-            {
-                SteamRepository.UpdatePlaytime(Game.GameId, value);
             }
             catch (DatabaseException ex)
             {
@@ -218,6 +210,11 @@ namespace Game_Catalog.ViewModels
             }
 
             LoadSteamLink();
+
+            if (result.FailedIcons > 0)
+                await Dialogs.Current.AlertAsync("Синхронізацію зі Steam завершено",
+                    $"Не вдалося завантажити іконок досягнень: {result.FailedIcons}. " +
+                    "Їх буде завантажено під час наступної синхронізації.");
         }
 
         /// <summary> Reads the Steam record of the game. A failure only hides the Steam play time. </summary>
