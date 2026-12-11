@@ -1,0 +1,120 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+			 xmlns:vm="using:Game_Catalog.ViewModels"
+			 xmlns:conv="using:Game_Catalog.Converters"
+			 x:Class="Game_Catalog.Views.GameAchievementsTabView"
+			 x:DataType="vm:GameAchievementsTabViewModel">
+
+	<UserControl.Styles>
+		<!-- Share of players who unlocked an achievement, as a badge -->
+		<Style Selector="Border.percent">
+			<Setter Property="Background" Value="{DynamicResource ButtonBackground}"/>
+			<Setter Property="CornerRadius" Value="10"/>
+			<Setter Property="Padding" Value="8,2"/>
+			<Setter Property="HorizontalAlignment" Value="Right"/>
+			<Setter Property="VerticalAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="Border.percent > TextBlock">
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="FontWeight" Value="SemiBold"/>
+		</Style>
+	</UserControl.Styles>
+
+	<UserControl.Resources>
+		<!-- One achievement: icon, name and description, then the unlock time and the share of players -->
+		<DataTemplate x:Key="AchievementRowTemplate" x:DataType="vm:AchievementRow">
+			<Border Background="{DynamicResource CardBackground}" CornerRadius="8" Padding="10,0" Margin="0,0,0,6">
+				<Grid ColumnDefinitions="64,14,*,16,Auto">
+					<Border Grid.Column="0" Width="64" Height="64" Margin="0,10" CornerRadius="4" ClipToBounds="True"
+							Background="{DynamicResource ButtonBackground}">
+						<Panel>
+							<Image Stretch="UniformToFill"
+								   Source="{Binding IconPath, Converter={x:Static conv:PathToBitmapConverter.Instance}, ConverterParameter=128}"
+								   IsVisible="{Binding IconPath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+							<TextBlock Text="🏆" FontSize="24" Opacity="0.4"
+									   HorizontalAlignment="Center" VerticalAlignment="Center"
+									   IsVisible="{Binding IconPath, Converter={x:Static StringConverters.IsNullOrEmpty}}"/>
+						</Panel>
+					</Border>
+					<StackPanel Grid.Column="2" Margin="0,10" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+						<TextBlock Text="{Binding Description}" IsVisible="{Binding HasDescription}"
+								   TextWrapping="Wrap" Opacity="0.8"/>
+					</StackPanel>
+					<Grid Grid.Column="4" RowDefinitions="*,*">
+						<TextBlock Grid.Row="0" Text="{Binding UnlockedText}" IsVisible="{Binding IsUnlocked}"
+								   Opacity="0.7" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+						<Border Grid.Row="1" Classes="percent"
+								IsVisible="{Binding IsUnlocked}">
+							<TextBlock Text="{Binding PercentText, TargetNullValue={StaticResource NoValue}}"/>
+						</Border>
+						<Border Grid.Row="0" Grid.RowSpan="2" Classes="percent"
+								IsVisible="{Binding !IsUnlocked}">
+							<TextBlock Text="{Binding PercentText, TargetNullValue={StaticResource NoValue}}"/>
+						</Border>
+					</Grid>
+				</Grid>
+			</Border>
+		</DataTemplate>
+	</UserControl.Resources>
+
+	<Grid RowDefinitions="Auto,*" Margin="8,0,8,8">
+
+		<!-- Progress with the sync button -->
+		<Border Grid.Row="0" Margin="8,8,8,4" Padding="16,12" CornerRadius="8"
+				Background="{DynamicResource CardBackground}"
+				IsVisible="{Binding HasAchievements}">
+			<Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+				<TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding ProgressText}" FontWeight="SemiBold"/>
+				<ProgressBar Grid.Row="1" Grid.Column="0" Margin="0,10,0,0" Height="8" MinHeight="0"
+							 Minimum="0" Maximum="{Binding Progress.Total}" Value="{Binding Progress.Unlocked}"/>
+				<Button Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" Content="↻" Margin="16,0,0,0"
+						VerticalAlignment="Center"
+						Command="{Binding SyncCommand}"
+						ToolTip.Tip="{Binding SyncTip}"
+						IsVisible="{Binding CanSync}"/>
+			</Grid>
+		</Border>
+
+		<!-- Unlocked, then locked achievements; an empty section is hidden -->
+		<ScrollViewer Grid.Row="1" IsVisible="{Binding HasAchievements}">
+			<StackPanel Margin="8,0,8,8">
+				<TextBlock Text="{Binding UnlockedHeader}" IsVisible="{Binding HasUnlocked}"
+						   FontSize="12" FontWeight="SemiBold" Opacity="0.6" Margin="8,16,8,4"/>
+				<ItemsControl ItemsSource="{Binding Unlocked}" IsVisible="{Binding HasUnlocked}"
+							  ItemTemplate="{StaticResource AchievementRowTemplate}"/>
+
+				<TextBlock Text="{Binding LockedHeader}" IsVisible="{Binding HasLocked}"
+						   FontSize="12" FontWeight="SemiBold" Opacity="0.6" Margin="8,16,8,4"/>
+				<ItemsControl ItemsSource="{Binding Locked}" IsVisible="{Binding HasLocked}"
+							  ItemTemplate="{StaticResource AchievementRowTemplate}"/>
+			</StackPanel>
+		</ScrollViewer>
+
+		<!-- Empty state: Steam is not set up -->
+		<StackPanel Grid.Row="0" Grid.RowSpan="2"
+					IsVisible="{Binding IsNotConfigured}"
+					HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+			<TextBlock Text="Steam не налаштовано" Opacity="0.6" HorizontalAlignment="Center"/>
+			<TextBlock Text="Вкажіть API-ключ і профіль у налаштуваннях, вкладка «Інтеграції»."
+					   FontSize="12" Opacity="0.5" HorizontalAlignment="Center"/>
+		</StackPanel>
+
+		<!-- Empty state: no achievements yet or none in Steam -->
+		<StackPanel Grid.Row="0" Grid.RowSpan="2"
+					IsVisible="{Binding IsEmpty}"
+					HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16">
+			<StackPanel Spacing="6">
+				<TextBlock Text="Досягнень немає" Opacity="0.6" HorizontalAlignment="Center"/>
+				<TextBlock Text="Якщо у гри є досягнення в Steam, синхронізуйте її, щоб завантажити їх."
+						   FontSize="12" Opacity="0.5" HorizontalAlignment="Center"/>
+			</StackPanel>
+			<Button Content="↻ Синхронізувати зі Steam"
+					Command="{Binding SyncCommand}"
+					ToolTip.Tip="{Binding SyncTip}"
+					IsVisible="{Binding CanSync}"
+					HorizontalAlignment="Center"/>
+		</StackPanel>
+	</Grid>
+
+</UserControl>

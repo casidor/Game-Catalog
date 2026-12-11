@@ -85,6 +85,7 @@
 					<TabStripItem Content="Сесії"/>
 					<TabStripItem Content="Цілі"/>
 					<TabStripItem Content="DLC"/>
+					<TabStripItem Content="Досягнення" IsVisible="{Binding IsInSteam}"/>
 				</TabStrip>
 			</Grid>
 
@@ -321,6 +322,11 @@
 			<!-- DLC tab -->
 			<Panel Grid.Row="1" IsVisible="{Binding IsDlcTab}">
 				<views:GameDlcTabView DataContext="{Binding Dlc}"/>
+			</Panel>
+
+			<!-- Achievements tab -->
+			<Panel Grid.Row="1" IsVisible="{Binding IsAchievementsTab}">
+				<views:GameAchievementsTabView DataContext="{Binding Achievements}"/>
 			</Panel>
 
 		</Grid>
