@@ -19,6 +19,9 @@ namespace Game_Catalog.Services
         IReadOnlyList<IgdbDeveloper> Developers,
         string? CoverImageId, IReadOnlyList<string> BackgroundImageIds);
 
+    /// <summary> The IGDB game of a Steam app with what the import list shows: release year, cover and developer. </summary>
+    public sealed record IgdbSteamMatch(long IgdbId, int? Year, string? CoverImageId, string? Developer);
+
     /// <summary> A developer of the game in IGDB, with what the studio editor can be filled with. Country is our name for it. </summary>
     public sealed record IgdbDeveloper(string Name, int? FoundationYear, string? Country, string? Website);
 

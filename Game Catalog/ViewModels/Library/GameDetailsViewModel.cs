@@ -144,6 +144,7 @@ namespace Game_Catalog.ViewModels
         public override void OnNavigatedTo()
         {
             LoadLinks();
+            LoadSteamLink();
             _ = LoadActiveSessionAsync();
         }
 
@@ -153,6 +154,90 @@ namespace Game_Catalog.ViewModels
         private System.Collections.Generic.IReadOnlyList<GameLink> _links = System.Array.Empty<GameLink>();
 
         public bool HasLinks => Links.Count > 0;
+
+        public bool IsInSteam => Game.IsInSteam;
+
+        /// <summary>
+        /// Store page of the game in the Steam client, opened from the Steam badge; null when the game is not in Steam.
+        /// The steam: scheme is handled by the installed client; the web page stays among the links.
+        /// </summary>
+        public Uri? SteamClientUri => Game.SteamAppId is { } appId ? new Uri($"steam://store/{appId}") : null;
+
+        /// <summary> Steam record of the game with its play time; null when the game is not in Steam. </summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(HasSteamPlayTime))]
+        [NotifyPropertyChangedFor(nameof(SteamPlayTime))]
+        [NotifyPropertyChangedFor(nameof(SteamRefreshTip))]
+        private ExternalLink? _steamLink;
+
+        /// <summary> True when Steam gave a play time for the game. </summary>
+        public bool HasSteamPlayTime => SteamLink?.SourcePlaytimeMinutes != null;
+
+        /// <summary> Play time in Steam, for reference only: it is not counted in the play time or the statistics. </summary>
+        public TimeSpan? SteamPlayTime =>
+            SteamLink?.SourcePlaytimeMinutes is { } minutes ? TimeSpan.FromMinutes(minutes) : null;
+
+        /// <summary> Tip of the refresh button with the time the Steam play time was taken, so it is clear the value is a snapshot. </summary>
+        public string SteamRefreshTip =>
+            SteamLink?.LastSyncedAt is { } syncedAt
+                ? $"Оновити час зі Steam\nСтаном на {syncedAt:dd.MM.yyyy HH:mm}"
+                : "Оновити час зі Steam";
+
+        /// <summary> Takes the current play time of the game from Steam. On any failure the previous value stays. </summary>
+        [RelayCommand]
+        private async Task RefreshSteamPlayTimeAsync()
+        {
+            const string errorTitle = "Не вдалося оновити час зі Steam";
+            if (!uint.TryParse(Game.SteamAppId, out var appId)) return;
+
+            int? minutes;
+            try
+            {
+                minutes = await SteamService.GetPlaytimeAsync(appId);
+            }
+            catch (SteamException ex)
+            {
+                await Dialogs.Current.AlertAsync(errorTitle, ex.Message);
+                return;
+            }
+
+            if (minutes is not { } value)
+            {
+                await Dialogs.Current.AlertAsync(errorTitle, "Гри немає в бібліотеці профілю Steam із налаштувань.");
+                return;
+            }
+
+            try
+            {
+                SteamRepository.UpdatePlaytime(Game.GameId, value);
+            }
+            catch (DatabaseException ex)
+            {
+                await ShowErrorAsync(errorTitle, ex);
+                return;
+            }
+
+            LoadSteamLink();
+        }
+
+        /// <summary> Reads the Steam record of the game. A failure only hides the Steam play time. </summary>
+        private void LoadSteamLink()
+        {
+            if (!Game.IsInSteam)
+            {
+                SteamLink = null;
+                return;
+            }
+
+            try
+            {
+                SteamLink = GameRepository.GetSteamLink(Game.GameId);
+            }
+            catch (DatabaseException)
+            {
+                SteamLink = null;
+            }
+        }
 
         /// <summary> Reads the pages of the game. A failure only hides the links, the rest of the page stays. </summary>
         private void LoadLinks()

@@ -100,11 +100,18 @@
 				<StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
 					<TextBlock Text="{Binding PageTitle}"
 							   FontSize="20" FontWeight="Bold" VerticalAlignment="Center"/>
-					<Button Content="+" ToolTip.Tip="Додати гру"
-							Width="32" Padding="0" FontSize="18"
-							Command="{Binding AddCommand}"
-							IsVisible="{Binding CanAdd}"
-							VerticalAlignment="Center"/>
+					<!-- The main part adds a game, the arrow offers the other ways to add games -->
+					<SplitButton Content="+" ToolTip.Tip="Додати гру"
+								 Padding="10,0" FontSize="18"
+								 Command="{Binding AddCommand}"
+								 IsVisible="{Binding CanAdd}"
+								 VerticalAlignment="Center">
+						<SplitButton.Flyout>
+							<MenuFlyout Placement="BottomEdgeAlignedLeft">
+								<MenuItem Header="Імпорт зі Steam" Command="{Binding ImportSteamCommand}"/>
+							</MenuFlyout>
+						</SplitButton.Flyout>
+					</SplitButton>
 				</StackPanel>
 				<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"
 							HorizontalAlignment="Right" VerticalAlignment="Center">
@@ -238,9 +245,17 @@
 										</Panel>
 										<Border Grid.Row="1" Padding="8,6"
 												Background="{Binding IsMatch, Converter={x:Static conv:SearchMatchBrushConverter.Instance}}">
-											<TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12"
-													   TextWrapping="Wrap" MaxLines="2"
-													   TextTrimming="CharacterEllipsis"/>
+											<!-- The Steam symbol takes the right corner, so the cover stays clear -->
+											<Grid ColumnDefinitions="*,Auto">
+												<TextBlock Grid.Column="0" Text="{Binding Title}" FontWeight="SemiBold" FontSize="12"
+														   TextWrapping="Wrap" MaxLines="2"
+														   TextTrimming="CharacterEllipsis"/>
+												<PathIcon Grid.Column="1" Data="{StaticResource SteamSymbol}"
+														  Width="20" Height="20" Margin="6,-2,0,-2"
+														  VerticalAlignment="Top"
+														  ToolTip.Tip="У бібліотеці Steam"
+														  IsVisible="{Binding IsInSteam}"/>
+											</Grid>
 										</Border>
 									</Grid>
 								</Border>
@@ -295,8 +310,20 @@
 				</DataGrid.ContextMenu>
 
 				<DataGrid.Columns>
-					<DataGridTextColumn Header="Назва" Width="2*" Binding="{ReflectionBinding Title}"
-										Tag="{x:Static models:GameSortField.Title}"/>
+					<DataGridTemplateColumn Header="Назва" Width="2*" SortMemberPath="Title"
+											Tag="{x:Static models:GameSortField.Title}">
+						<DataGridTemplateColumn.CellTemplate>
+							<DataTemplate x:DataType="vm:GameRow">
+								<Grid ColumnDefinitions="*,Auto" Margin="12,0" VerticalAlignment="Center">
+									<TextBlock Grid.Column="0" Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+									<PathIcon Grid.Column="1" Data="{StaticResource SteamSymbol}"
+											  Width="16" Height="16" Margin="6,0,0,0"
+											  ToolTip.Tip="У бібліотеці Steam"
+											  IsVisible="{Binding IsInSteam}"/>
+								</Grid>
+							</DataTemplate>
+						</DataGridTemplateColumn.CellTemplate>
+					</DataGridTemplateColumn>
 					<DataGridTextColumn Header="Студія" Width="*" Binding="{ReflectionBinding DeveloperName}"
 										CanUserSort="False"/>
 					<DataGridTextColumn Header="Жанри" Width="*" Binding="{ReflectionBinding GenresText, TargetNullValue={StaticResource NoValue}}"
@@ -465,11 +492,15 @@
 						HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16">
 				<TextBlock Text="🎮" FontSize="48" HorizontalAlignment="Center"/>
 				<TextBlock Text="{Binding EmptyTitle}" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-				<Button Content="+ Додати гру"
-						Command="{Binding AddCommand}"
-						IsVisible="{Binding ShowAddInEmpty}"
-						HorizontalAlignment="Center"
-						Padding="24,10" FontSize="14"/>
+				<StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center"
+							IsVisible="{Binding ShowAddInEmpty}">
+					<Button Content="+ Додати гру"
+							Command="{Binding AddCommand}"
+							Padding="24,10" FontSize="14"/>
+					<Button Content="Імпорт зі Steam"
+							Command="{Binding ImportSteamCommand}"
+							Padding="24,10" FontSize="14"/>
+				</StackPanel>
 				<TextBlock Text="{Binding EmptyHint}" Opacity="0.6" HorizontalAlignment="Center"/>
 			</StackPanel>
 
@@ -505,6 +536,18 @@
 
 					<ScrollViewer Grid.Row="1">
 						<StackPanel>
+
+							<StackPanel Spacing="8" Margin="20,16">
+								<TextBlock Text="Джерело" FontSize="15" FontWeight="SemiBold"/>
+								<ItemsControl ItemsSource="{Binding SourceOptions}">
+									<ItemsControl.ItemTemplate>
+										<DataTemplate x:DataType="vm:FilterOption">
+											<CheckBox Content="{Binding Name}" IsChecked="{Binding IsChecked}"/>
+										</DataTemplate>
+									</ItemsControl.ItemTemplate>
+								</ItemsControl>
+							</StackPanel>
+							<Border Height="1" Background="{DynamicResource SidebarBorder}"/>
 
 							<StackPanel Spacing="8" Margin="20,16">
 								<TextBlock Text="Статус" FontSize="15" FontWeight="SemiBold"/>

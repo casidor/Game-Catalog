@@ -45,7 +45,10 @@ namespace Game_Catalog.Data.Repositories
             {
                 using var connection = Db.Open();
                 var games = connection.Query<Game>($@"
-                    SELECT * FROM v_game x
+                    SELECT x.*,
+                           (SELECT e.external_id FROM GameExternalId e
+                            WHERE e.game_id = x.game_id AND e.provider_name = 'Steam') AS steam_app_id
+                    FROM v_game x
                     WHERE x.parent_game_id IS NULL
                       AND (@IsArchived IS NULL OR x.is_archived = @IsArchived)
                       AND (@GenreCount = 0 OR EXISTS (
@@ -56,6 +59,11 @@ namespace Game_Catalog.Data.Repositories
                             SELECT 1 FROM GameTag l WHERE l.game_id = x.game_id AND l.tag_id IN @TagIds))
                       AND (@DeveloperCount = 0 OR x.developer_id IN @DeveloperIds)
                       AND (@StatusCount = 0 OR x.game_status IN @Statuses)
+                      AND (@SourceCount = 0
+                           OR EXISTS (SELECT 1 FROM GameExternalId e
+                                      WHERE e.game_id = x.game_id AND e.provider_name IN @Providers)
+                           OR (@HasManual = 1 AND NOT EXISTS (
+                                  SELECT 1 FROM GameExternalId e WHERE e.game_id = x.game_id)))
                       AND (@YearFrom   IS NULL OR x.release_year    >= @YearFrom)
                       AND (@YearTo     IS NULL OR x.release_year    <= @YearTo)
                       AND (@RatingFrom IS NULL OR x.personal_rating >= @RatingFrom)
@@ -78,6 +86,12 @@ namespace Game_Catalog.Data.Repositories
                         DeveloperIds = filter.DeveloperIds.ToArray(),
                         StatusCount = filter.Statuses.Count,
                         Statuses = filter.Statuses.Select(s => s.ToString()).ToArray(),
+                        SourceCount = filter.Sources.Count,
+                        Providers = filter.Sources
+                            .Select(s => s switch { GameSource.Steam => "Steam", GameSource.Igdb => "IGDB", _ => null })
+                            .OfType<string>()
+                            .ToArray(),
+                        HasManual = filter.Sources.Contains(GameSource.Manual),
                         filter.YearFrom,
                         filter.YearTo,
                         filter.RatingFrom,
@@ -120,8 +134,12 @@ namespace Game_Catalog.Data.Repositories
             Db.Run("Не вдалося завантажити гру", () =>
             {
                 using var connection = Db.Open();
-                var game = connection.QuerySingleOrDefault<Game>(
-                    "SELECT * FROM v_game WHERE game_id = @gameId", new { gameId });
+                var game = connection.QuerySingleOrDefault<Game>(@"
+                    SELECT x.*,
+                           (SELECT e.external_id FROM GameExternalId e
+                            WHERE e.game_id = x.game_id AND e.provider_name = 'Steam') AS steam_app_id
+                    FROM v_game x
+                    WHERE x.game_id = @gameId", new { gameId });
                 if (game != null)
                     LoadLinks(connection, new List<Game> { game });
                 return game;
@@ -136,6 +154,17 @@ namespace Game_Catalog.Data.Repositories
                     SELECT external_id, page_url, last_synced_at
                     FROM GameExternalId
                     WHERE game_id = @gameId AND provider_name = 'IGDB'", new { gameId });
+            });
+
+        /// <summary> Returns the Steam record of the game with its play time, or null if the game is not linked to Steam. </summary>
+        public static ExternalLink? GetSteamLink(int gameId) =>
+            Db.Run("Не вдалося завантажити дані Steam гри", () =>
+            {
+                using var connection = Db.Open();
+                return connection.QuerySingleOrDefault<ExternalLink>(@"
+                    SELECT external_id, page_url, last_synced_at, source_playtime_minutes
+                    FROM GameExternalId
+                    WHERE game_id = @gameId AND provider_name = 'Steam'", new { gameId });
             });
 
         /// <summary> Returns the pages of the game in external sources (IGDB, Steam), IGDB first. </summary>
@@ -210,6 +239,7 @@ namespace Game_Catalog.Data.Repositories
 
                 SaveLinks(connection, tx, game);
                 SaveIgdbLink(connection, tx, game);
+                SaveSteamLink(connection, tx, game);
             });
 
         /// <summary> Updates the game and replaces its links in one transaction. </summary>
@@ -239,6 +269,7 @@ namespace Game_Catalog.Data.Repositories
 
                 SaveLinks(connection, tx, game);
                 SaveIgdbLink(connection, tx, game);
+                SaveSteamLink(connection, tx, game);
             });
 
         /// <summary> Sets only the image paths of the game. Empty paths are stored as NULL. </summary>
@@ -337,6 +368,45 @@ namespace Game_Catalog.Data.Repositories
             connection.Execute("DELETE FROM GameTag WHERE game_id = @id", new { id }, tx);
             connection.Execute("INSERT INTO GameTag (game_id, tag_id) VALUES (@id, @itemId)",
                 game.Tags.Select(x => x.TagId).Distinct().Select(itemId => new { id, itemId }), tx);
+        }
+
+        /// <summary>
+        /// Writes the Steam record of the game, replacing the previous one; the IGDB record is not touched.
+        /// Nothing is done when the game carries no record, so an editor that did not load it cannot erase it.
+        /// </summary>
+        private static void SaveSteamLink(SqliteConnection connection, SqliteTransaction tx, Game game)
+        {
+            var link = game.SteamLink;
+            if (link == null) return;
+
+            var owner = connection.ExecuteScalar<string?>(@"
+                SELECT g.game_title
+                FROM GameExternalId e JOIN Game g ON g.game_id = e.game_id
+                WHERE e.provider_name = 'Steam' AND e.external_id = trim(@ExternalId)
+                  AND e.game_id != @GameId", new { link.ExternalId, game.GameId }, tx);
+
+            if (owner != null)
+                throw new DatabaseException(DatabaseErrorKind.Duplicate,
+                    $"Не вдалося зберегти гру: ця гра Steam уже прив'язана до гри «{owner}».");
+
+            connection.Execute(@"
+                INSERT INTO GameExternalId (game_id, provider_name, external_id, last_synced_at,
+                                            page_url, source_playtime_minutes)
+                VALUES (@GameId, 'Steam', trim(@ExternalId), @LastSyncedAt, NULLIF(trim(@PageUrl), ''),
+                        @SourcePlaytimeMinutes)
+                ON CONFLICT (game_id, provider_name) DO UPDATE
+                SET external_id = excluded.external_id,
+                    last_synced_at = excluded.last_synced_at,
+                    page_url = excluded.page_url,
+                    source_playtime_minutes = excluded.source_playtime_minutes",
+                new
+                {
+                    game.GameId,
+                    link.ExternalId,
+                    LastSyncedAt = link.LastSyncedAt?.ToString(DateFormat, CultureInfo.InvariantCulture),
+                    link.PageUrl,
+                    link.SourcePlaytimeMinutes
+                }, tx);
         }
 
         /// <summary>

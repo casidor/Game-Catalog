@@ -46,6 +46,14 @@ namespace Game_Catalog.ViewModels
         public ObservableCollection<FilterOption> DeveloperOptions { get; } = new();
         public ObservableCollection<FilterOption> StatusOptions { get; } = new();
 
+        /// <summary> Sources of the game data; the list is fixed. </summary>
+        public FilterOption[] SourceOptions { get; } =
+        {
+            new("Steam", (int)GameSource.Steam),
+            new("IGDB", (int)GameSource.Igdb),
+            new("Вручну", (int)GameSource.Manual)
+        };
+
         /// <summary> Text whose matches are highlighted. </summary>
         [ObservableProperty] private string _searchText = string.Empty;
 
@@ -125,7 +133,7 @@ namespace Game_Catalog.ViewModels
                 SortField = field;
                 SortDescending = false;
             }
-            Reload();
+            Reload(orderChanged: true);
         }
 
         public bool HasActiveFilter => !_applied.IsEmpty;
@@ -137,6 +145,7 @@ namespace Game_Catalog.ViewModels
             (_applied.TagIds.Count > 0 ? 1 : 0) +
             (_applied.DeveloperIds.Count > 0 ? 1 : 0) +
             (_applied.Statuses.Count > 0 ? 1 : 0) +
+            (_applied.Sources.Count > 0 ? 1 : 0) +
             (_applied.YearFrom != null || _applied.YearTo != null ? 1 : 0) +
             (_applied.RatingFrom != null || _applied.RatingTo != null ? 1 : 0) +
             (_applied.SizeFrom != null || _applied.SizeTo != null ? 1 : 0) +
@@ -246,7 +255,8 @@ namespace Game_Catalog.ViewModels
         }
 
         /// <summary> Loads games matching the applied filter from the database, already in the chosen order. </summary>
-        private void Reload()
+        /// <param name="orderChanged"> True after a new sort: the rows are then replaced at once instead of synced one by one. </param>
+        private void Reload(bool orderChanged = false)
         {
             try
             {
@@ -263,14 +273,18 @@ namespace Game_Catalog.ViewModels
                 _ = ShowErrorAsync("Помилка завантаження ігор", ex);
             }
 
-            Rebuild();
+            Rebuild(orderChanged);
         }
 
         /// <summary> Rebuilds the rows from the loaded games, keeping the order returned by the database. </summary>
-        private void Rebuild()
+        private void Rebuild(bool orderChanged = false)
         {
             // Keeps the same games selected if they are still in the list.
-            Rows.SyncWith(_loaded.Select(g => new GameRow(g)).ToList(), r => r.Game.GameId, SelectedRows);
+            var rows = _loaded.Select(g => new GameRow(g)).ToList();
+            if (orderChanged)
+                Rows.ReplaceWith(rows, r => r.Game.GameId, SelectedRows);
+            else
+                Rows.SyncWith(rows, r => r.Game.GameId, SelectedRows);
 
             UpdateMatches();
 
@@ -320,6 +334,7 @@ namespace Game_Catalog.ViewModels
             foreach (var o in TagOptions) o.IsChecked = _applied.TagIds.Contains(o.Id);
             foreach (var o in DeveloperOptions) o.IsChecked = _applied.DeveloperIds.Contains(o.Id);
             foreach (var o in StatusOptions) o.IsChecked = _applied.Statuses.Contains((GameStatus)o.Id);
+            foreach (var o in SourceOptions) o.IsChecked = _applied.Sources.Contains((GameSource)o.Id);
 
             YearRange.SetValues(_applied.YearFrom, _applied.YearTo);
             RatingRange.SetValues(_applied.RatingFrom, _applied.RatingTo);
@@ -332,7 +347,7 @@ namespace Game_Catalog.ViewModels
         private void SetSortField(GameSortField field)
         {
             SortField = field;
-            Reload();
+            Reload(orderChanged: true);
         }
 
         /// <summary> Sets ascending order. </summary>
@@ -340,7 +355,7 @@ namespace Game_Catalog.ViewModels
         private void SetAscending()
         {
             SortDescending = false;
-            Reload();
+            Reload(orderChanged: true);
         }
 
         /// <summary> Sets descending order. </summary>
@@ -348,7 +363,7 @@ namespace Game_Catalog.ViewModels
         private void SetDescending()
         {
             SortDescending = true;
-            Reload();
+            Reload(orderChanged: true);
         }
 
         /// <summary> Opens the filter panel showing the currently applied values. </summary>
@@ -375,6 +390,7 @@ namespace Game_Catalog.ViewModels
                 TagIds = TagOptions.Where(o => o.IsChecked).Select(o => o.Id).ToList(),
                 DeveloperIds = DeveloperOptions.Where(o => o.IsChecked).Select(o => o.Id).ToList(),
                 Statuses = StatusOptions.Where(o => o.IsChecked).Select(o => (GameStatus)o.Id).ToList(),
+                Sources = SourceOptions.Where(o => o.IsChecked).Select(o => (GameSource)o.Id).ToList(),
                 YearFrom = YearRange.From.IntValue,
                 YearTo = YearRange.To.IntValue,
                 RatingFrom = RatingRange.From.IntValue,
@@ -401,6 +417,7 @@ namespace Game_Catalog.ViewModels
             foreach (var o in TagOptions) o.IsChecked = false;
             foreach (var o in DeveloperOptions) o.IsChecked = false;
             foreach (var o in StatusOptions) o.IsChecked = false;
+            foreach (var o in SourceOptions) o.IsChecked = false;
 
             foreach (var range in Ranges)
                 range.Clear();
@@ -428,6 +445,14 @@ namespace Game_Catalog.ViewModels
             var game = await Dialogs.Current.ShowGameEditorAsync();
             if (game == null) return;
             Load();
+        }
+
+        /// <summary> Opens the import of the Steam library; the page reloads when any game was imported or linked. </summary>
+        [RelayCommand]
+        private async Task ImportSteamAsync()
+        {
+            if (await Dialogs.Current.ShowSteamImportAsync())
+                Load();
         }
 
         /// <summary> Opens the editor for the given game; the editor saves it, then the page reloads. </summary>

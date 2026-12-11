@@ -269,6 +269,16 @@ public sealed class DialogService : IDialogService
     }
 
     /// <inheritdoc/>
+    public async Task<Game?> ShowSteamGameEditorAsync(SteamOwnedGame steam, GameStatus status)
+    {
+        if (Owner is not { } owner) return null;
+
+        var vm = AddGameViewModel.ForSteamGame(steam, status);
+        await new AddGameWindow { DataContext = vm }.ShowDialog(owner);
+        return vm.SavedGame;
+    }
+
+    /// <inheritdoc/>
     public async Task<Game?> ShowNewDlcEditorAsync(Game parent)
     {
         if (Owner is not { } owner) return null;
@@ -288,6 +298,18 @@ public sealed class DialogService : IDialogService
         _ = vm.StartAsync();
         await shown;
         return vm.Result;
+    }
+
+    /// <inheritdoc/>
+    public async Task<bool> ShowSteamImportAsync()
+    {
+        if (Owner is not { } owner) return false;
+
+        var vm = new SteamImportViewModel();
+        var shown = new SteamImportWindow { DataContext = vm }.ShowDialog(owner);
+        _ = vm.StartAsync();
+        await shown;
+        return vm.LibraryChanged;
     }
 
     /// <inheritdoc/>

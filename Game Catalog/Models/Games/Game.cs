@@ -112,6 +112,12 @@ namespace Game_Catalog.Models
         /// <summary> Whole days since the game was added. Computed by the database, not stored. </summary>
         public int DaysInLibrary { get; set; }
 
+        /// <summary> Id of the game in Steam when it is linked to the Steam library, otherwise null. Read from its links, not stored in the game. </summary>
+        public string? SteamAppId { get; set; }
+
+        /// <summary> True when the game is linked to the Steam library. </summary>
+        public bool IsInSteam => SteamAppId != null;
+
         /// <summary> Genres of the game. </summary>
         public List<Genre> Genres { get; set; } = new();
 
@@ -126,5 +132,11 @@ namespace Game_Catalog.Models
         /// null means the stored record, if any, is left as it is.
         /// </summary>
         public ExternalLink? IgdbLink { get; set; }
+
+        /// <summary>
+        /// The game in the Steam library. Set only for a game added by hand from the Steam import;
+        /// null means the stored record, if any, is left as it is.
+        /// </summary>
+        public ExternalLink? SteamLink { get; set; }
     }
 }

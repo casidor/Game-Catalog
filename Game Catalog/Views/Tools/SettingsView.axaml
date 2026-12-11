@@ -5,19 +5,42 @@
 			 x:DataType="vm:SettingsViewModel">
 
 	<UserControl.Styles>
-		<Style Selector="TextBlock.sectionCaption">
-			<Setter Property="FontSize" Value="14"/>
-			<Setter Property="Opacity" Value="0.6"/>
+		<!-- Content of a tab: a centered column of cards -->
+		<Style Selector="StackPanel.settingsColumn">
+			<Setter Property="MaxWidth" Value="720"/>
+			<Setter Property="Margin" Value="16,4,16,16"/>
+			<Setter Property="Spacing" Value="16"/>
+		</Style>
+		<Style Selector="Border.settingsCard">
+			<Setter Property="Background" Value="{DynamicResource CardBackground}"/>
+			<Setter Property="BorderBrush" Value="{DynamicResource SidebarBorder}"/>
+			<Setter Property="BorderThickness" Value="1"/>
+			<Setter Property="CornerRadius" Value="12"/>
+			<Setter Property="Padding" Value="20,16"/>
+		</Style>
+		<Style Selector="Border.divider">
+			<Setter Property="Height" Value="1"/>
+			<Setter Property="Background" Value="{DynamicResource SidebarBorder}"/>
+		</Style>
+		<Style Selector="TextBlock.cardTitle">
+			<Setter Property="FontSize" Value="16"/>
+			<Setter Property="FontWeight" Value="SemiBold"/>
 		</Style>
 		<Style Selector="TextBlock.hint">
 			<Setter Property="FontSize" Value="12"/>
 			<Setter Property="Opacity" Value="0.6"/>
 			<Setter Property="TextWrapping" Value="Wrap"/>
 		</Style>
+		<Style Selector="TextBlock.status">
+			<Setter Property="Opacity" Value="0.6"/>
+			<Setter Property="VerticalAlignment" Value="Top"/>
+		</Style>
 		<Style Selector="TextBlock.connected">
+			<Setter Property="Opacity" Value="1"/>
 			<Setter Property="Foreground" Value="{DynamicResource GoalBadgeCompletedForeground}"/>
 		</Style>
 		<Style Selector="TextBlock.failed">
+			<Setter Property="Opacity" Value="1"/>
 			<Setter Property="Foreground" Value="{DynamicResource SystemControlErrorTextForegroundBrush}"/>
 		</Style>
 	</UserControl.Styles>
@@ -46,74 +69,163 @@
 		</Border>
 
 		<!-- General tab -->
-		<StackPanel Grid.Row="1" Margin="16,4,16,16" Spacing="24"
-					MaxWidth="400" HorizontalAlignment="Left"
-					IsVisible="{Binding IsGeneralTab}">
-			<StackPanel Spacing="8">
-				<TextBlock Classes="sectionCaption" Text="Тема"/>
-				<ComboBox ItemsSource="{Binding Themes}"
-						  SelectedItem="{Binding SelectedTheme}"
-						  HorizontalAlignment="Stretch"/>
+		<ScrollViewer Grid.Row="1" IsVisible="{Binding IsGeneralTab}">
+			<StackPanel Classes="settingsColumn">
+				<Border Classes="settingsCard">
+					<StackPanel Spacing="12">
+						<TextBlock Classes="cardTitle" Text="Вигляд"/>
+
+						<Grid ColumnDefinitions="*,220" ColumnSpacing="16">
+							<TextBlock Grid.Column="0" Text="Тема" VerticalAlignment="Center"/>
+							<ComboBox Grid.Column="1" ItemsSource="{Binding Themes}"
+									  SelectedItem="{Binding SelectedTheme}"
+									  HorizontalAlignment="Stretch"/>
+						</Grid>
+
+						<Border Classes="divider"/>
+
+						<Grid ColumnDefinitions="*,220" ColumnSpacing="16">
+							<StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+								<TextBlock Text="Масштаб інтерфейсу"/>
+								<TextBlock Classes="hint" Text="Також Ctrl+= / Ctrl+− / Ctrl+0"/>
+							</StackPanel>
+							<ComboBox Grid.Column="1" ItemsSource="{Binding ScaleOptions}"
+									  SelectedItem="{Binding SelectedScale}"
+									  HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
+						</Grid>
+					</StackPanel>
+				</Border>
 			</StackPanel>
-			<StackPanel Spacing="8">
-				<TextBlock Classes="sectionCaption" Text="Масштаб інтерфейсу"/>
-				<ComboBox ItemsSource="{Binding ScaleOptions}"
-						  SelectedItem="{Binding SelectedScale}"
-						  HorizontalAlignment="Stretch"/>
-				<TextBlock Text="Також Ctrl+= / Ctrl+− / Ctrl+0"
-						   FontSize="12" Opacity="0.6"/>
-			</StackPanel>
-		</StackPanel>
+		</ScrollViewer>
 
 		<!-- Storage tab: counted on demand only -->
-		<StackPanel Grid.Row="1" Margin="16,4,16,16" Spacing="8"
-					HorizontalAlignment="Left"
-					IsVisible="{Binding IsStorageTab}">
-			<TextBlock Classes="sectionCaption" Text="Медіа"/>
+		<ScrollViewer Grid.Row="1" IsVisible="{Binding IsStorageTab}">
+			<StackPanel Classes="settingsColumn">
+				<Border Classes="settingsCard">
+					<StackPanel Spacing="8">
+						<TextBlock Classes="cardTitle" Text="Медіа"/>
+						<TextBlock Classes="hint"
+								   Text="Обкладинки, фони та іконки, збережені застосунком."/>
 
-			<TextBlock Text="Розмір ще не підраховано"
-					   IsVisible="{Binding !Storage.IsCounted}"/>
-			<TextBlock Text="{Binding Storage.UsageText}"
-					   IsVisible="{Binding Storage.IsCounted}"/>
-			<TextBlock Text="{Binding Storage.UnusedText}"
-					   IsVisible="{Binding Storage.IsCounted}"/>
+						<StackPanel Spacing="4" Margin="0,4,0,0">
+							<TextBlock Text="Розмір ще не підраховано"
+									   IsVisible="{Binding !Storage.IsCounted}"/>
+							<TextBlock Text="{Binding Storage.UsageText}"
+									   IsVisible="{Binding Storage.IsCounted}"/>
+							<TextBlock Text="{Binding Storage.UnusedText}"
+									   IsVisible="{Binding Storage.IsCounted}"/>
+						</StackPanel>
 
-			<StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
-				<Button Content="{Binding Storage.CountButtonText}"
-						Command="{Binding Storage.CountCommand}"/>
-				<Button Content="Відкрити теку"
-						Command="{Binding Storage.OpenFolderCommand}"/>
-				<Button Content="Очистити невикористані"
-						Command="{Binding Storage.CleanUnusedCommand}"/>
+						<StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0"
+									HorizontalAlignment="Right">
+							<Button Content="Відкрити теку"
+									Command="{Binding Storage.OpenFolderCommand}"/>
+							<Button Content="Очистити невикористані"
+									Command="{Binding Storage.CleanUnusedCommand}"/>
+							<Button Content="{Binding Storage.CountButtonText}"
+									Command="{Binding Storage.CountCommand}"/>
+						</StackPanel>
+					</StackPanel>
+				</Border>
 			</StackPanel>
-		</StackPanel>
+		</ScrollViewer>
 
 		<!-- Integrations tab: keys are saved as they are typed -->
-		<StackPanel Grid.Row="1" Margin="16,4,16,16" Spacing="8"
-					MaxWidth="400" HorizontalAlignment="Left"
-					IsVisible="{Binding IsIntegrationsTab}">
-			<TextBlock Classes="sectionCaption" Text="IGDB"/>
-			<TextBlock Classes="hint"
-					   Text="Метадані ігор: опис, рік випуску, розробник, жанри й обкладинки."/>
+		<ScrollViewer Grid.Row="1" IsVisible="{Binding IsIntegrationsTab}">
+			<StackPanel Classes="settingsColumn">
 
-			<TextBlock Text="Client ID" Margin="0,8,0,0"/>
-			<TextBox Text="{Binding Integrations.IgdbClientId}"/>
+				<!-- IGDB -->
+				<Border Classes="settingsCard">
+					<StackPanel Spacing="8">
+						<Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+							<StackPanel Grid.Column="0" Spacing="2">
+								<TextBlock Classes="cardTitle" Text="IGDB"/>
+								<TextBlock Classes="hint"
+										   Text="Метадані ігор: опис, рік випуску, розробник, жанри й обкладинки."/>
+							</StackPanel>
+							<TextBlock Grid.Column="1" Classes="status"
+									   Text="{Binding Integrations.IgdbStatusText}"
+									   Classes.connected="{Binding Integrations.IsIgdbConnected}"
+									   Classes.failed="{Binding Integrations.IsIgdbFailed}"/>
+						</Grid>
 
-			<TextBlock Text="Client Secret"/>
-			<TextBox Text="{Binding Integrations.IgdbClientSecret}"
-					 PasswordChar="•" Classes="revealPasswordButton"/>
-			<TextBlock Classes="hint"
-					   Text="Ключі зберігаються лише на цьому комп'ютері, у файлі налаштувань."/>
+						<TextBlock Text="Client ID" Margin="0,8,0,0"/>
+						<TextBox Text="{Binding Integrations.IgdbClientId}"/>
 
-			<HyperlinkButton Padding="0" Content="Як отримати ключі"
-							 NavigateUri="https://api-docs.igdb.com/#account-creation"/>
+						<TextBlock Text="Client Secret"/>
+						<TextBox Text="{Binding Integrations.IgdbClientSecret}"
+								 PasswordChar="•" Classes="revealPasswordButton"/>
+						<TextBlock Classes="hint"
+								   Text="Ключі зберігаються лише на цьому комп'ютері, у файлі налаштувань."/>
 
-			<Button Content="Перевірити з'єднання" Margin="0,8,0,0"
-					Command="{Binding Integrations.CheckIgdbCommand}"/>
-			<TextBlock Text="{Binding Integrations.IgdbStatusText}"
-					   TextWrapping="Wrap"
-					   Classes.connected="{Binding Integrations.IsIgdbConnected}"
-					   Classes.failed="{Binding Integrations.IsIgdbFailed}"/>
-		</StackPanel>
+						<TextBlock Classes="failed" TextWrapping="Wrap"
+								   Text="{Binding Integrations.IgdbErrorText}"
+								   IsVisible="{Binding Integrations.IsIgdbFailed}"/>
+
+						<Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+							<HyperlinkButton Grid.Column="0" Padding="0" VerticalAlignment="Center"
+											 Content="Як отримати ключі"
+											 NavigateUri="https://api-docs.igdb.com/#account-creation"/>
+							<Button Grid.Column="1" Content="Перевірити з'єднання"
+									Command="{Binding Integrations.CheckIgdbCommand}"/>
+						</Grid>
+					</StackPanel>
+				</Border>
+
+				<!-- Steam -->
+				<Border Classes="settingsCard">
+					<StackPanel Spacing="8">
+						<Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+							<StackPanel Grid.Column="0" Spacing="2">
+								<TextBlock Classes="cardTitle" Text="Steam"/>
+								<TextBlock Classes="hint"
+										   Text="Бібліотека ігор, час гри та досягнення з профілю Steam."/>
+							</StackPanel>
+							<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"
+										VerticalAlignment="Top">
+								<Border Width="24" Height="24" CornerRadius="4" ClipToBounds="True"
+										IsVisible="{Binding Integrations.SteamAvatar, Converter={x:Static ObjectConverters.IsNotNull}}">
+									<Image Source="{Binding Integrations.SteamAvatar}" Stretch="UniformToFill"/>
+								</Border>
+								<TextBlock Classes="status" VerticalAlignment="Center"
+										   MaxWidth="260" TextTrimming="CharacterEllipsis"
+										   Text="{Binding Integrations.SteamStatusText}"
+										   Classes.connected="{Binding Integrations.IsSteamConnected}"
+										   Classes.failed="{Binding Integrations.IsSteamFailed}"/>
+							</StackPanel>
+						</Grid>
+
+						<TextBlock Text="API-ключ" Margin="0,8,0,0"/>
+						<TextBox Text="{Binding Integrations.SteamApiKey}"
+								 PasswordChar="•" Classes="revealPasswordButton"/>
+
+						<TextBlock Text="Профіль"/>
+						<TextBox Text="{Binding Integrations.SteamProfile}"/>
+						<TextBlock Classes="hint"
+								   Text="Посилання на профіль, назва з власної адреси профілю або SteamID64. Деталі ігор у профілі мають бути відкриті."/>
+
+						<StackPanel Spacing="8" IsVisible="{Binding Integrations.HasSteamId}">
+							<TextBlock Text="SteamID64"/>
+							<TextBox Text="{Binding Integrations.SteamId, Mode=OneWay}" IsReadOnly="True"/>
+						</StackPanel>
+
+						<TextBlock Classes="hint"
+								   Text="Ключ і профіль зберігаються лише на цьому комп'ютері, у файлі налаштувань."/>
+
+						<TextBlock Classes="failed" TextWrapping="Wrap"
+								   Text="{Binding Integrations.SteamErrorText}"
+								   IsVisible="{Binding Integrations.IsSteamFailed}"/>
+
+						<Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+							<HyperlinkButton Grid.Column="0" Padding="0" VerticalAlignment="Center"
+											 Content="Як отримати ключ"
+											 NavigateUri="https://steamcommunity.com/dev/apikey"/>
+							<Button Grid.Column="1" Content="Перевірити з'єднання"
+									Command="{Binding Integrations.CheckSteamCommand}"/>
+						</Grid>
+					</StackPanel>
+				</Border>
+			</StackPanel>
+		</ScrollViewer>
 	</Grid>
 </UserControl>

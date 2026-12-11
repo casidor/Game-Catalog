@@ -26,6 +26,7 @@ namespace Game_Catalog.ViewModels
         public double TotalHours => Game.TotalHours;
         public string? SizeText => Game.SizeGB is { } s ? $"{s:0.0} ГБ" : null;
         public string CoverImagePath => Game.CoverImagePath;
+        public bool IsInSteam => Game.IsInSteam;
 
         /// <summary> Platforms shown as badges in the preview panel. </summary>
         public IReadOnlyList<Platform> Platforms => Game.Platforms;

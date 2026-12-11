@@ -216,6 +216,9 @@ namespace Game_Catalog.ViewModels
         /// <summary> The IGDB game the metadata was taken from; null if never. Saved together with the game. </summary>
         private ExternalLink? _igdbLink;
 
+        /// <summary> The Steam game a new game is added for by hand; null otherwise. Saved together with the game. </summary>
+        private readonly ExternalLink? _steamLink;
+
         /// <summary> Metadata can be loaded only with the IGDB keys set in the settings. </summary>
         public bool CanLoadMetadata => IgdbService.HasKeys;
 
@@ -246,6 +249,41 @@ namespace Game_Catalog.ViewModels
             WindowTitle = "Додати доповнення";
             _parentGameId = parentGameId;
             SelectedStudio = Studios.FirstOrDefault(s => s.StudioId == developerId);
+        }
+
+        /// <summary>
+        /// Initializes the dialog for adding by hand a Steam game that IGDB does not know: the Steam link is fixed,
+        /// the title, the status and the platform of this computer are filled in, the rest is up to the player.
+        /// </summary>
+        public static AddGameViewModel ForSteamGame(SteamOwnedGame steam, GameStatus status) => new(steam, status);
+
+        private AddGameViewModel(SteamOwnedGame steam, GameStatus status) : this()
+        {
+            WindowTitle = "Додати гру зі Steam";
+            _steamLink = new ExternalLink
+            {
+                ExternalId = steam.AppId.ToString(),
+                PageUrl = SteamService.StorePageUrl(steam.AppId),
+                LastSyncedAt = DateTime.Now,
+                SourcePlaytimeMinutes = steam.PlaytimeMinutes
+            };
+
+            Title = steam.Name;
+            Status = status;
+
+            // Only a platform that is already in the dictionary is checked; the editor does not add dictionary items
+            try
+            {
+                var platformName = SteamImportService.CurrentPlatformName();
+                var platform = PlatformRepository.GetAll()
+                    .FirstOrDefault(p => string.Equals(p.PlatformName, platformName, StringComparison.CurrentCultureIgnoreCase));
+                if (platform != null)
+                    Platforms.SetChecked(new[] { platform.PlatformId });
+            }
+            catch (DatabaseException)
+            {
+                // The platform stays unchecked; the platforms list has already reported the error
+            }
         }
 
         /// <summary> Initializes the dialog for editing an existing game or DLC. </summary>
@@ -700,6 +738,7 @@ namespace Game_Catalog.ViewModels
             AddedAt = _source?.AddedAt ?? DateTime.Now,
             IsArchived = _source?.IsArchived ?? false,
             IgdbLink = _igdbLink,
+            SteamLink = _steamLink,
             Genres = IsDlc ? new() : Genres.CheckedOptions
                 .Select(o => new Genre { GenreId = o.Id, GenreName = o.Name }).ToList(),
             Platforms = IsDlc ? new() : Platforms.CheckedOptions

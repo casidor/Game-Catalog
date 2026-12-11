@@ -1,0 +1,136 @@
+<Window xmlns="https://github.com/avaloniaui"
+		xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+		xmlns:vm="using:Game_Catalog.ViewModels"
+		x:Class="Game_Catalog.Views.SteamImportWindow"
+		x:DataType="vm:SteamImportViewModel"
+		Title="Імпорт зі Steam"
+		WindowStartupLocation="CenterOwner"
+		SizeToContent="WidthAndHeight"
+		CanResize="False">
+
+	<Window.Styles>
+		<Style Selector="TextBlock.caption">
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Opacity" Value="0.6"/>
+		</Style>
+		<!-- A click on a row toggles it: the list selection is the choice of the row -->
+		<Style Selector="ListBox.import ListBoxItem" x:DataType="vm:SteamImportRow">
+			<Setter Property="IsSelected" Value="{Binding IsChecked, Mode=TwoWay}"/>
+			<Setter Property="IsEnabled" Value="{Binding IsInteractive}"/>
+		</Style>
+		<!-- A game that cannot be chosen is dimmed; the theme already greys its text, so only a little -->
+		<Style Selector="ListBox.import ListBoxItem:disabled">
+			<Setter Property="Opacity" Value="0.8"/>
+		</Style>
+	</Window.Styles>
+
+	<!-- The interface scale chosen in the settings -->
+	<LayoutTransformControl LayoutTransform="{DynamicResource UiScaleTransform}">
+		<!-- The height fits five rows of the list exactly -->
+		<Panel Width="640" Height="588">
+			<Grid RowDefinitions="*,Auto">
+
+				<!-- Loading page, or why the library could not be loaded -->
+				<StackPanel Grid.Row="0" Spacing="12" Margin="32"
+							HorizontalAlignment="Center" VerticalAlignment="Center"
+							IsVisible="{Binding IsLoadingPage}">
+					<ProgressBar IsIndeterminate="True" Width="240"
+								 IsVisible="{Binding !HasLoadError}"/>
+					<TextBlock Text="Завантаження бібліотеки Steam…" HorizontalAlignment="Center"
+							   IsVisible="{Binding !HasLoadError}"/>
+					<TextBlock Text="{Binding LoadError}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="480"
+							   Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}"
+							   IsVisible="{Binding HasLoadError}"/>
+					<Button Content="Повторити" Command="{Binding LoadCommand}" HorizontalAlignment="Center"
+							IsVisible="{Binding HasLoadError}"/>
+				</StackPanel>
+
+				<!-- List page -->
+				<Grid Grid.Row="0" RowDefinitions="Auto,Auto,*" Margin="16,16,16,8"
+					  IsVisible="{Binding IsListPage}">
+					<TextBox Grid.Row="0" Text="{Binding SearchText}" PlaceholderText="Пошук за назвою"/>
+
+					<Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+						<CheckBox Grid.Column="0" Content="Вибрати всі" IsChecked="{Binding IsAllChecked}"/>
+						<TextBlock Grid.Column="1" Classes="caption" VerticalAlignment="Center"
+								   Text="{Binding CountText}"/>
+					</Grid>
+
+					<ListBox Grid.Row="2" Margin="0,8,0,0" Classes="results import"
+							 SelectionMode="Multiple,Toggle"
+							 AutoScrollToSelectedItem="False"
+							 ItemsSource="{Binding Rows}">
+						<ListBox.ItemTemplate>
+							<DataTemplate x:DataType="vm:SteamImportRow">
+								<Grid ColumnDefinitions="Auto,12,Auto,12,*,12,Auto">
+									<CheckBox Grid.Column="0" IsChecked="{Binding IsChecked}"
+											  IsHitTestVisible="False" Focusable="False"/>
+									<Border Grid.Column="2" Width="45" Height="64" CornerRadius="4" ClipToBounds="True"
+											Background="{DynamicResource CardBackground}">
+										<Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
+									</Border>
+									<StackPanel Grid.Column="4" Spacing="2" VerticalAlignment="Center">
+										<TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+										<TextBlock Classes="caption" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis"/>
+									</StackPanel>
+									<Panel Grid.Column="6" VerticalAlignment="Center">
+										<TextBlock Classes="caption"
+												   MaxWidth="200" TextWrapping="Wrap" TextAlignment="Right"
+												   Text="{Binding Badge}" IsVisible="{Binding !CanAddByHand}"/>
+										<!-- IGDB does not know the game: it is added in the editor instead of the import -->
+										<Button Content="Додати вручну"
+												Command="{Binding $parent[ListBox].((vm:SteamImportViewModel)DataContext).AddByHandCommand}"
+												CommandParameter="{Binding}"
+												ToolTip.Tip="Гри немає в IGDB. Відкрити редактор із прив'язкою до Steam"
+												IsVisible="{Binding CanAddByHand}"/>
+									</Panel>
+								</Grid>
+							</DataTemplate>
+						</ListBox.ItemTemplate>
+					</ListBox>
+				</Grid>
+
+				<!-- Import page -->
+				<StackPanel Grid.Row="0" Spacing="12" Margin="32"
+							HorizontalAlignment="Center" VerticalAlignment="Center"
+							IsVisible="{Binding IsImportingPage}">
+					<ProgressBar Width="320" Minimum="0"
+								 Maximum="{Binding TotalCount}" Value="{Binding DoneCount}"/>
+					<TextBlock Text="{Binding ProgressText}" HorizontalAlignment="Center"/>
+					<TextBlock Classes="caption" HorizontalAlignment="Center"
+							   Text="Зупиняємо після поточної гри…" IsVisible="{Binding IsStopping}"/>
+				</StackPanel>
+
+				<!-- Summary page -->
+				<Grid Grid.Row="0" RowDefinitions="Auto,*" Margin="16,16,16,8"
+					  IsVisible="{Binding IsSummaryPage}">
+					<TextBlock Grid.Row="0" Text="{Binding SummaryText}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+					<ScrollViewer Grid.Row="1" Margin="0,12,0,0" IsVisible="{Binding HasSummaryDetails}">
+						<ItemsControl ItemsSource="{Binding SummaryDetails}">
+							<ItemsControl.ItemTemplate>
+								<DataTemplate x:DataType="x:String">
+									<TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+					</ScrollViewer>
+				</Grid>
+
+				<!-- Bottom action buttons -->
+				<Border Grid.Row="1" Padding="16,12"
+						BorderBrush="{DynamicResource SidebarBorder}" BorderThickness="0,1,0,0">
+					<StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+						<Button Content="Скасувати" Command="{Binding CloseCommand}"
+								IsVisible="{Binding !IsSummaryPage}" IsEnabled="{Binding !IsImportingPage}"/>
+						<Button Content="Зупинити" Command="{Binding StopCommand}"
+								IsVisible="{Binding IsImportingPage}" IsEnabled="{Binding !IsStopping}"/>
+						<Button Classes="accent" Content="{Binding ImportButtonText}" Command="{Binding ImportCommand}"
+								IsVisible="{Binding IsListPage}"/>
+						<Button Classes="accent" Content="Готово" Command="{Binding CloseCommand}"
+								IsVisible="{Binding IsSummaryPage}"/>
+					</StackPanel>
+				</Border>
+			</Grid>
+		</Panel>
+	</LayoutTransformControl>
+</Window>

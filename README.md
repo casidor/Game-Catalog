@@ -177,3 +177,9 @@ Game Catalog/
 ## Ліцензія
 
 Розповсюджується під ліцензією [MIT](LICENSE).
+
+Steam і логотип Steam є торговими марками та/або зареєстрованими торговими марками Valve Corporation
+у США та/або інших країнах. Застосунок не пов'язаний із Valve і не схвалений нею.
+
+©2026 Valve Corporation. Steam and the Steam logo are trademarks and/or registered trademarks of Valve Corporation
+in the U.S. and/or other countries.

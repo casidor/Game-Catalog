@@ -13,6 +13,9 @@
 
     <Application.Resources>
         <ResourceDictionary>
+            <!-- Steam symbol from the official Valve brand assets, fitted into 24×24; F1 is the non-zero fill rule -->
+            <StreamGeometry x:Key="SteamSymbol">F1 M 14.042,7.644 C 13.793,8.016 13.66,8.456 13.66,8.902 L 13.647,8.895 C 13.647,9.194 13.706,9.49 13.819,9.766 C 13.933,10.042 14.102,10.292 14.314,10.504 C 14.524,10.716 14.777,10.882 15.052,10.997 C 15.329,11.11 15.625,11.166 15.923,11.166 C 16.372,11.166 16.809,11.032 17.181,10.782 C 17.554,10.536 17.844,10.18 18.016,9.768 C 18.186,9.354 18.231,8.898 18.144,8.458 C 18.057,8.022 17.84,7.616 17.525,7.302 C 17.208,6.984 16.804,6.768 16.366,6.68 C 15.927,6.594 15.471,6.64 15.058,6.812 C 14.645,6.98 14.29,7.27 14.042,7.644 Z M 18.426,7.226 C 18.757,7.722 18.933,8.306 18.933,8.902 C 18.931,9.7 18.614,10.464 18.049,11.028 C 17.484,11.592 16.719,11.911 15.921,11.911 C 15.325,11.914 14.741,11.736 14.245,11.406 C 13.749,11.075 13.363,10.604 13.135,10.052 C 12.906,9.504 12.846,8.895 12.962,8.312 C 13.078,7.726 13.366,7.188 13.787,6.768 C 14.209,6.346 14.746,6.056 15.331,5.942 C 15.916,5.826 16.523,5.886 17.074,6.116 C 17.625,6.344 18.095,6.73 18.426,7.226 Z M 7.516,18.196 L 6.042,17.584 C 6.255,18.03 6.594,18.404 7.017,18.66 C 7.44,18.916 7.927,19.044 8.42,19.028 C 8.914,19.013 9.393,18.85 9.796,18.567 C 10.201,18.283 10.515,17.89 10.698,17.432 C 10.882,16.973 10.928,16.471 10.832,15.988 C 10.736,15.501 10.499,15.055 10.155,14.702 C 9.808,14.35 9.367,14.106 8.885,13.998 C 8.402,13.892 7.9,13.929 7.437,14.104 L 8.958,14.73 C 9.417,14.924 9.782,15.288 9.972,15.747 C 10.161,16.209 10.161,16.726 9.969,17.185 C 9.778,17.644 9.412,18.008 8.952,18.198 C 8.492,18.389 7.976,18.386 7.516,18.196 Z M 11.951,0 C 8.937,0 6.034,1.136 3.82,3.178 C 1.606,5.224 0.241,8.024 0,11.028 L 6.427,13.688 C 6.989,13.302 7.655,13.096 8.338,13.096 L 8.528,13.096 L 11.384,8.954 L 11.384,8.895 C 11.388,8.003 11.656,7.13 12.154,6.388 C 12.654,5.646 13.361,5.068 14.188,4.728 C 15.014,4.388 15.923,4.3 16.801,4.478 C 17.677,4.654 18.481,5.086 19.112,5.72 C 19.744,6.354 20.173,7.158 20.346,8.034 C 20.519,8.914 20.429,9.822 20.086,10.648 C 19.742,11.472 19.162,12.179 18.419,12.675 C 17.676,13.171 16.802,13.436 15.908,13.436 L 15.805,13.436 L 11.739,16.343 L 11.739,16.505 C 11.741,17.347 11.429,18.161 10.864,18.788 C 10.3,19.412 9.521,19.805 8.681,19.889 C 7.843,19.973 7.003,19.739 6.326,19.24 C 5.648,18.738 5.181,17.999 5.017,17.172 L 0.423,15.276 C 1.031,17.422 2.226,19.356 3.873,20.862 C 5.52,22.366 7.554,23.382 9.748,23.794 C 11.94,24.206 14.204,23.997 16.284,23.192 C 18.365,22.387 20.18,21.018 21.525,19.237 C 22.871,17.46 23.693,15.338 23.899,13.118 C 24.106,10.898 23.689,8.661 22.695,6.664 C 21.701,4.668 20.169,2.988 18.273,1.812 C 16.377,0.64 14.189,0.016 11.958,0.016 L 11.951,0</StreamGeometry>
+
             <Thickness x:Key="ComboBoxPadding">12,6,0,6</Thickness>
             <!-- Shown wherever a field has no value: use as TargetNullValue in bindings -->
             <x:String x:Key="NoValue">—</x:String>
@@ -188,6 +191,33 @@
         <!-- Popups (menus, flyouts, tooltips, calendars, dropdowns) take the scale of the control they open at -->
         <Style Selector="Popup">
             <Setter Property="InheritsTransform" Value="True"/>
+        </Style>
+
+
+        <!-- Rows of a list of games (IGDB search, Steam import): light cards instead of the full list highlight -->
+        <Style Selector="ListBox.results">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="ListBox.results ListBoxItem">
+            <Setter Property="Padding" Value="8"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="ListBox.results ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="ListBox.results ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
+        </Style>
+        <Style Selector="ListBox.results ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}"/>
+        </Style>
+        <Style Selector="ListBox.results ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
         </Style>
     </Application.Styles>
 </Application>

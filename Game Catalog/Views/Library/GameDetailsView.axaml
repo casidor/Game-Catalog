@@ -31,11 +31,34 @@
 					<Image Source="{Binding IconImage}" Stretch="Uniform"
 						   RenderOptions.BitmapInterpolationMode="HighQuality"/>
 				</Border>
-				<TextBlock Grid.Column="2" Text="{Binding Title}"
-						   FontSize="24" FontWeight="Bold"
-						   VerticalAlignment="Center"
-						   TextTrimming="CharacterEllipsis"
-						   Margin="12,0,16,0"/>
+				<!-- Title with the Steam badge right after it; a long title is cut, the badge stays -->
+				<Grid Grid.Column="2" ColumnDefinitions="*,Auto" HorizontalAlignment="Left"
+					  VerticalAlignment="Center" Margin="12,0,16,0">
+					<TextBlock Grid.Column="0" Text="{Binding Title}"
+							   FontSize="24" FontWeight="Bold"
+							   VerticalAlignment="Center"
+							   TextTrimming="CharacterEllipsis"/>
+
+					<!-- Steam badge in the look of a tag; opens the game in the Steam client.
+						 The link look of the theme (color, underline) is replaced by plain text -->
+					<HyperlinkButton Grid.Column="1" Padding="0" Margin="12,0,0,0"
+									 VerticalAlignment="Center"
+									 NavigateUri="{Binding SteamClientUri}"
+									 ToolTip.Tip="Відкрити гру в клієнті Steam"
+									 IsVisible="{Binding IsInSteam}">
+						<Border Padding="10,4" CornerRadius="12"
+								Background="{DynamicResource CardBackground}"
+								BorderBrush="{DynamicResource SidebarBorder}" BorderThickness="1">
+							<StackPanel Orientation="Horizontal" Spacing="6">
+								<PathIcon Data="{StaticResource SteamSymbol}" Width="16" Height="16"
+										  Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
+								<TextBlock Text="У бібліотеці Steam" VerticalAlignment="Center"
+										   TextDecorations="{x:Null}"
+										   Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
+							</StackPanel>
+						</Border>
+					</HyperlinkButton>
+				</Grid>
 
 				<!-- Search of the goals tab, shown only there -->
 				<StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" Margin="0,0,16,0"
@@ -157,6 +180,19 @@
 							<TextBlock Grid.Column="0" Text="Часу зіграно" Opacity="0.6"/>
 							<TextBlock Grid.Column="1"
 									   Text="{Binding TotalHours, Converter={x:Static conv:DurationConverter.Instance}}"/>
+						</Grid>
+						<!-- Play time from Steam for reference, with a button that takes it again; only for games in Steam.
+							 The time it was taken is shown in the tip of the button -->
+						<Grid ColumnDefinitions="130,*" IsVisible="{Binding HasSteamPlayTime}">
+							<TextBlock Grid.Column="0" Text="Час у Steam" Opacity="0.6" VerticalAlignment="Center"/>
+							<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+								<TextBlock Text="{Binding SteamPlayTime, Converter={x:Static conv:DurationConverter.Instance}}"
+										   VerticalAlignment="Center"/>
+								<Button Content="↻" Padding="6,0" MinHeight="0" Background="Transparent"
+										VerticalAlignment="Center"
+										Command="{Binding RefreshSteamPlayTimeCommand}"
+										ToolTip.Tip="{Binding SteamRefreshTip}"/>
+							</StackPanel>
 						</Grid>
 						<Grid ColumnDefinitions="130,*">
 							<TextBlock Grid.Column="0" Text="У бібліотеці" Opacity="0.6"/>

@@ -61,11 +61,20 @@ public interface IDialogService
     /// <summary> Shows the game editor. The editor saves the game itself; returns the saved game, or null if cancelled. </summary>
     Task<Game?> ShowGameEditorAsync(Game? game = null);
 
+    /// <summary>
+    /// Shows the editor for adding by hand a Steam game that IGDB does not know, linked to Steam on save.
+    /// Returns the saved game, or null if cancelled.
+    /// </summary>
+    Task<Game?> ShowSteamGameEditorAsync(SteamOwnedGame steam, GameStatus status);
+
     /// <summary> Shows the editor for a new DLC of the given game. Returns the saved DLC, or null if cancelled. </summary>
     Task<Game?> ShowNewDlcEditorAsync(Game parent);
 
     /// <summary> Shows the IGDB metadata dialog for the game editor. Returns the values to apply, or null if cancelled. </summary>
     Task<IgdbMetadataResult?> ShowIgdbMetadataAsync(IgdbMetadataRequest request);
+
+    /// <summary> Shows the import of the Steam library. Returns true when any game was imported or linked. </summary>
+    Task<bool> ShowSteamImportAsync();
 
     /// <summary> Shows the session editor. The editor saves the session itself; returns the saved session, or null if cancelled. </summary>
     /// <param name="session"> Session to edit, or null to add a new one. </param>
