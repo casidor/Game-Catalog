@@ -144,6 +144,7 @@ namespace Game_Catalog.ViewModels
         public override void OnNavigatedTo()
         {
             LoadLinks();
+            LoadSteamLink();
             _ = LoadActiveSessionAsync();
         }
 
@@ -161,6 +162,38 @@ namespace Game_Catalog.ViewModels
         /// The steam: scheme is handled by the installed client; the web page stays among the links.
         /// </summary>
         public Uri? SteamClientUri => Game.SteamAppId is { } appId ? new Uri($"steam://store/{appId}") : null;
+
+        /// <summary> Steam record of the game with its play time; null when the game is not in Steam. </summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(HasSteamPlayTime))]
+        [NotifyPropertyChangedFor(nameof(SteamPlayTime))]
+        private ExternalLink? _steamLink;
+
+        /// <summary> True when Steam gave a play time for the game. </summary>
+        public bool HasSteamPlayTime => SteamLink?.SourcePlaytimeMinutes != null;
+
+        /// <summary> Play time in Steam, for reference only: it is not counted in the play time or the statistics. </summary>
+        public TimeSpan? SteamPlayTime =>
+            SteamLink?.SourcePlaytimeMinutes is { } minutes ? TimeSpan.FromMinutes(minutes) : null;
+
+        /// <summary> Reads the Steam record of the game. A failure only hides the Steam play time. </summary>
+        private void LoadSteamLink()
+        {
+            if (!Game.IsInSteam)
+            {
+                SteamLink = null;
+                return;
+            }
+
+            try
+            {
+                SteamLink = GameRepository.GetSteamLink(Game.GameId);
+            }
+            catch (DatabaseException)
+            {
+                SteamLink = null;
+            }
+        }
 
         /// <summary> Reads the pages of the game. A failure only hides the links, the rest of the page stays. </summary>
         private void LoadLinks()

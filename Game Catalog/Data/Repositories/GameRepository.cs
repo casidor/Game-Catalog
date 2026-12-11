@@ -145,6 +145,17 @@ namespace Game_Catalog.Data.Repositories
                     WHERE game_id = @gameId AND provider_name = 'IGDB'", new { gameId });
             });
 
+        /// <summary> Returns the Steam record of the game with its play time, or null if the game is not linked to Steam. </summary>
+        public static ExternalLink? GetSteamLink(int gameId) =>
+            Db.Run("Не вдалося завантажити дані Steam гри", () =>
+            {
+                using var connection = Db.Open();
+                return connection.QuerySingleOrDefault<ExternalLink>(@"
+                    SELECT external_id, page_url, last_synced_at, source_playtime_minutes
+                    FROM GameExternalId
+                    WHERE game_id = @gameId AND provider_name = 'Steam'", new { gameId });
+            });
+
         /// <summary> Returns the pages of the game in external sources (IGDB, Steam), IGDB first. </summary>
         public static List<(string Provider, string Url)> GetPageLinks(int gameId) =>
             Db.Run("Не вдалося завантажити посилання гри", () =>

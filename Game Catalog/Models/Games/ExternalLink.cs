@@ -13,5 +13,8 @@ namespace Game_Catalog.Models
 
         /// <summary> When the metadata was last taken from the source. Null if unknown. </summary>
         public DateTime? LastSyncedAt { get; set; }
+
+        /// <summary> Play time in the source, in minutes, as of the last sync. Null if the source gives none. </summary>
+        public int? SourcePlaytimeMinutes { get; set; }
     }
 }

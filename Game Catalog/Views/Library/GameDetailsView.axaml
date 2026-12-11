@@ -181,6 +181,12 @@
 							<TextBlock Grid.Column="1"
 									   Text="{Binding TotalHours, Converter={x:Static conv:DurationConverter.Instance}}"/>
 						</Grid>
+						<!-- Play time from Steam for reference; only for games in Steam -->
+						<Grid ColumnDefinitions="130,*" IsVisible="{Binding HasSteamPlayTime}">
+							<TextBlock Grid.Column="0" Text="Час у Steam" Opacity="0.6"/>
+							<TextBlock Grid.Column="1"
+									   Text="{Binding SteamPlayTime, Converter={x:Static conv:DurationConverter.Instance}}"/>
+						</Grid>
 						<Grid ColumnDefinitions="130,*">
 							<TextBlock Grid.Column="0" Text="У бібліотеці" Opacity="0.6"/>
 							<TextBlock Grid.Column="1" Text="{Binding DaysInLibraryText}"/>
