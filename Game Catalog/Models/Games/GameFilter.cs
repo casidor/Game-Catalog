@@ -20,6 +20,7 @@ namespace Game_Catalog.Models
         public IReadOnlyList<int> TagIds { get; init; } = Array.Empty<int>();
         public IReadOnlyList<int> DeveloperIds { get; init; } = Array.Empty<int>();
         public IReadOnlyList<GameStatus> Statuses { get; init; } = Array.Empty<GameStatus>();
+        public IReadOnlyList<GameSource> Sources { get; init; } = Array.Empty<GameSource>();
 
         public int? YearFrom { get; init; }
         public int? YearTo { get; init; }
@@ -33,7 +34,7 @@ namespace Game_Catalog.Models
         /// <summary> True when no user criterion is set. The archive scope is not a criterion. </summary>
         public bool IsEmpty =>
             GenreIds.Count == 0 && PlatformIds.Count == 0 && TagIds.Count == 0 &&
-            DeveloperIds.Count == 0 && Statuses.Count == 0 &&
+            DeveloperIds.Count == 0 && Statuses.Count == 0 && Sources.Count == 0 &&
             YearFrom == null && YearTo == null && RatingFrom == null && RatingTo == null &&
             SizeFrom == null && SizeTo == null && HoursFrom == null && HoursTo == null;
     }

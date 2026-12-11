@@ -538,6 +538,18 @@
 						<StackPanel>
 
 							<StackPanel Spacing="8" Margin="20,16">
+								<TextBlock Text="Джерело" FontSize="15" FontWeight="SemiBold"/>
+								<ItemsControl ItemsSource="{Binding SourceOptions}">
+									<ItemsControl.ItemTemplate>
+										<DataTemplate x:DataType="vm:FilterOption">
+											<CheckBox Content="{Binding Name}" IsChecked="{Binding IsChecked}"/>
+										</DataTemplate>
+									</ItemsControl.ItemTemplate>
+								</ItemsControl>
+							</StackPanel>
+							<Border Height="1" Background="{DynamicResource SidebarBorder}"/>
+
+							<StackPanel Spacing="8" Margin="20,16">
 								<TextBlock Text="Статус" FontSize="15" FontWeight="SemiBold"/>
 								<ItemsControl ItemsSource="{Binding StatusOptions}">
 									<ItemsControl.ItemTemplate>

@@ -59,6 +59,11 @@ namespace Game_Catalog.Data.Repositories
                             SELECT 1 FROM GameTag l WHERE l.game_id = x.game_id AND l.tag_id IN @TagIds))
                       AND (@DeveloperCount = 0 OR x.developer_id IN @DeveloperIds)
                       AND (@StatusCount = 0 OR x.game_status IN @Statuses)
+                      AND (@SourceCount = 0
+                           OR EXISTS (SELECT 1 FROM GameExternalId e
+                                      WHERE e.game_id = x.game_id AND e.provider_name IN @Providers)
+                           OR (@HasManual = 1 AND NOT EXISTS (
+                                  SELECT 1 FROM GameExternalId e WHERE e.game_id = x.game_id)))
                       AND (@YearFrom   IS NULL OR x.release_year    >= @YearFrom)
                       AND (@YearTo     IS NULL OR x.release_year    <= @YearTo)
                       AND (@RatingFrom IS NULL OR x.personal_rating >= @RatingFrom)
@@ -81,6 +86,12 @@ namespace Game_Catalog.Data.Repositories
                         DeveloperIds = filter.DeveloperIds.ToArray(),
                         StatusCount = filter.Statuses.Count,
                         Statuses = filter.Statuses.Select(s => s.ToString()).ToArray(),
+                        SourceCount = filter.Sources.Count,
+                        Providers = filter.Sources
+                            .Select(s => s switch { GameSource.Steam => "Steam", GameSource.Igdb => "IGDB", _ => null })
+                            .OfType<string>()
+                            .ToArray(),
+                        HasManual = filter.Sources.Contains(GameSource.Manual),
                         filter.YearFrom,
                         filter.YearTo,
                         filter.RatingFrom,

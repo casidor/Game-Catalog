@@ -46,6 +46,14 @@ namespace Game_Catalog.ViewModels
         public ObservableCollection<FilterOption> DeveloperOptions { get; } = new();
         public ObservableCollection<FilterOption> StatusOptions { get; } = new();
 
+        /// <summary> Sources of the game data; the list is fixed. </summary>
+        public FilterOption[] SourceOptions { get; } =
+        {
+            new("Steam", (int)GameSource.Steam),
+            new("IGDB", (int)GameSource.Igdb),
+            new("Вручну", (int)GameSource.Manual)
+        };
+
         /// <summary> Text whose matches are highlighted. </summary>
         [ObservableProperty] private string _searchText = string.Empty;
 
@@ -137,6 +145,7 @@ namespace Game_Catalog.ViewModels
             (_applied.TagIds.Count > 0 ? 1 : 0) +
             (_applied.DeveloperIds.Count > 0 ? 1 : 0) +
             (_applied.Statuses.Count > 0 ? 1 : 0) +
+            (_applied.Sources.Count > 0 ? 1 : 0) +
             (_applied.YearFrom != null || _applied.YearTo != null ? 1 : 0) +
             (_applied.RatingFrom != null || _applied.RatingTo != null ? 1 : 0) +
             (_applied.SizeFrom != null || _applied.SizeTo != null ? 1 : 0) +
@@ -325,6 +334,7 @@ namespace Game_Catalog.ViewModels
             foreach (var o in TagOptions) o.IsChecked = _applied.TagIds.Contains(o.Id);
             foreach (var o in DeveloperOptions) o.IsChecked = _applied.DeveloperIds.Contains(o.Id);
             foreach (var o in StatusOptions) o.IsChecked = _applied.Statuses.Contains((GameStatus)o.Id);
+            foreach (var o in SourceOptions) o.IsChecked = _applied.Sources.Contains((GameSource)o.Id);
 
             YearRange.SetValues(_applied.YearFrom, _applied.YearTo);
             RatingRange.SetValues(_applied.RatingFrom, _applied.RatingTo);
@@ -380,6 +390,7 @@ namespace Game_Catalog.ViewModels
                 TagIds = TagOptions.Where(o => o.IsChecked).Select(o => o.Id).ToList(),
                 DeveloperIds = DeveloperOptions.Where(o => o.IsChecked).Select(o => o.Id).ToList(),
                 Statuses = StatusOptions.Where(o => o.IsChecked).Select(o => (GameStatus)o.Id).ToList(),
+                Sources = SourceOptions.Where(o => o.IsChecked).Select(o => (GameSource)o.Id).ToList(),
                 YearFrom = YearRange.From.IntValue,
                 YearTo = YearRange.To.IntValue,
                 RatingFrom = RatingRange.From.IntValue,
@@ -406,6 +417,7 @@ namespace Game_Catalog.ViewModels
             foreach (var o in TagOptions) o.IsChecked = false;
             foreach (var o in DeveloperOptions) o.IsChecked = false;
             foreach (var o in StatusOptions) o.IsChecked = false;
+            foreach (var o in SourceOptions) o.IsChecked = false;
 
             foreach (var range in Ranges)
                 range.Clear();
