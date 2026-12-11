@@ -93,7 +93,7 @@ namespace Game_Catalog.Services
                     candidates.Add(new(game, SteamImportKind.LinkExisting, match, existing.GameId, existing.GameTitle,
                         GameStatus.Planned));
                 else if (match == null)
-                    candidates.Add(new(game, SteamImportKind.NotInIgdb, null, null, null, GameStatus.Planned));
+                    candidates.Add(new(game, SteamImportKind.NotInIgdb, null, null, null, InitialStatus(game, null)));
                 else
                     candidates.Add(new(game, SteamImportKind.New, match, null, null, InitialStatus(game, match.Year)));
             }
@@ -164,7 +164,7 @@ namespace Game_Catalog.Services
             : GameStatus.OnHold;
 
         /// <summary> Steam games run on this computer, so its system is the platform, named as in IGDB. </summary>
-        private static string CurrentPlatformName() =>
+        public static string CurrentPlatformName() =>
             OperatingSystem.IsWindows() ? "PC (Microsoft Windows)" : "Linux";
 
         /// <summary>

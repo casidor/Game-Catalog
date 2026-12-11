@@ -61,6 +61,12 @@ public interface IDialogService
     /// <summary> Shows the game editor. The editor saves the game itself; returns the saved game, or null if cancelled. </summary>
     Task<Game?> ShowGameEditorAsync(Game? game = null);
 
+    /// <summary>
+    /// Shows the editor for adding by hand a Steam game that IGDB does not know, linked to Steam on save.
+    /// Returns the saved game, or null if cancelled.
+    /// </summary>
+    Task<Game?> ShowSteamGameEditorAsync(SteamOwnedGame steam, GameStatus status);
+
     /// <summary> Shows the editor for a new DLC of the given game. Returns the saved DLC, or null if cancelled. </summary>
     Task<Game?> ShowNewDlcEditorAsync(Game parent);
 

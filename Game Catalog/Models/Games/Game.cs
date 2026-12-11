@@ -132,5 +132,11 @@ namespace Game_Catalog.Models
         /// null means the stored record, if any, is left as it is.
         /// </summary>
         public ExternalLink? IgdbLink { get; set; }
+
+        /// <summary>
+        /// The game in the Steam library. Set only for a game added by hand from the Steam import;
+        /// null means the stored record, if any, is left as it is.
+        /// </summary>
+        public ExternalLink? SteamLink { get; set; }
     }
 }

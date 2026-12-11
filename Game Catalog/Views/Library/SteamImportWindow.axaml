@@ -16,7 +16,7 @@
 		<!-- A click on a row toggles it: the list selection is the choice of the row -->
 		<Style Selector="ListBox.import ListBoxItem" x:DataType="vm:SteamImportRow">
 			<Setter Property="IsSelected" Value="{Binding IsChecked, Mode=TwoWay}"/>
-			<Setter Property="IsEnabled" Value="{Binding IsSelectable}"/>
+			<Setter Property="IsEnabled" Value="{Binding IsInteractive}"/>
 		</Style>
 		<!-- A game that cannot be chosen is dimmed; the theme already greys its text, so only a little -->
 		<Style Selector="ListBox.import ListBoxItem:disabled">
@@ -73,9 +73,17 @@
 										<TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
 										<TextBlock Classes="caption" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis"/>
 									</StackPanel>
-									<TextBlock Grid.Column="6" Classes="caption" VerticalAlignment="Center"
-											   MaxWidth="200" TextWrapping="Wrap" TextAlignment="Right"
-											   Text="{Binding Badge}"/>
+									<Panel Grid.Column="6" VerticalAlignment="Center">
+										<TextBlock Classes="caption"
+												   MaxWidth="200" TextWrapping="Wrap" TextAlignment="Right"
+												   Text="{Binding Badge}" IsVisible="{Binding !CanAddByHand}"/>
+										<!-- IGDB does not know the game: it is added in the editor instead of the import -->
+										<Button Content="Додати вручну"
+												Command="{Binding $parent[ListBox].((vm:SteamImportViewModel)DataContext).AddByHandCommand}"
+												CommandParameter="{Binding}"
+												ToolTip.Tip="Гри немає в IGDB. Відкрити редактор із прив'язкою до Steam"
+												IsVisible="{Binding CanAddByHand}"/>
+									</Panel>
 								</Grid>
 							</DataTemplate>
 						</ListBox.ItemTemplate>

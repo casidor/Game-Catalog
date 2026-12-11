@@ -90,6 +90,22 @@ namespace Game_Catalog.ViewModels
 
         public event Action? CloseRequested;
 
+        /// <summary>
+        /// Opens the game editor for a Steam game that IGDB does not know, with the Steam link already set.
+        /// The editor saves the game itself; the row is then marked as added.
+        /// </summary>
+        [RelayCommand]
+        private async Task AddByHandAsync(SteamImportRow row)
+        {
+            if (!row.CanAddByHand) return;
+
+            var game = await Dialogs.Current.ShowSteamGameEditorAsync(row.Candidate.Game, row.Candidate.Status);
+            if (game == null) return;
+
+            row.MarkAdded();
+            LibraryChanged = true;
+        }
+
         /// <summary> Loads the library; called once the window is shown. </summary>
         public Task StartAsync() => LoadAsync();
 

@@ -239,6 +239,7 @@ namespace Game_Catalog.Data.Repositories
 
                 SaveLinks(connection, tx, game);
                 SaveIgdbLink(connection, tx, game);
+                SaveSteamLink(connection, tx, game);
             });
 
         /// <summary> Updates the game and replaces its links in one transaction. </summary>
@@ -268,6 +269,7 @@ namespace Game_Catalog.Data.Repositories
 
                 SaveLinks(connection, tx, game);
                 SaveIgdbLink(connection, tx, game);
+                SaveSteamLink(connection, tx, game);
             });
 
         /// <summary> Sets only the image paths of the game. Empty paths are stored as NULL. </summary>
@@ -366,6 +368,45 @@ namespace Game_Catalog.Data.Repositories
             connection.Execute("DELETE FROM GameTag WHERE game_id = @id", new { id }, tx);
             connection.Execute("INSERT INTO GameTag (game_id, tag_id) VALUES (@id, @itemId)",
                 game.Tags.Select(x => x.TagId).Distinct().Select(itemId => new { id, itemId }), tx);
+        }
+
+        /// <summary>
+        /// Writes the Steam record of the game, replacing the previous one; the IGDB record is not touched.
+        /// Nothing is done when the game carries no record, so an editor that did not load it cannot erase it.
+        /// </summary>
+        private static void SaveSteamLink(SqliteConnection connection, SqliteTransaction tx, Game game)
+        {
+            var link = game.SteamLink;
+            if (link == null) return;
+
+            var owner = connection.ExecuteScalar<string?>(@"
+                SELECT g.game_title
+                FROM GameExternalId e JOIN Game g ON g.game_id = e.game_id
+                WHERE e.provider_name = 'Steam' AND e.external_id = trim(@ExternalId)
+                  AND e.game_id != @GameId", new { link.ExternalId, game.GameId }, tx);
+
+            if (owner != null)
+                throw new DatabaseException(DatabaseErrorKind.Duplicate,
+                    $"Не вдалося зберегти гру: ця гра Steam уже прив'язана до гри «{owner}».");
+
+            connection.Execute(@"
+                INSERT INTO GameExternalId (game_id, provider_name, external_id, last_synced_at,
+                                            page_url, source_playtime_minutes)
+                VALUES (@GameId, 'Steam', trim(@ExternalId), @LastSyncedAt, NULLIF(trim(@PageUrl), ''),
+                        @SourcePlaytimeMinutes)
+                ON CONFLICT (game_id, provider_name) DO UPDATE
+                SET external_id = excluded.external_id,
+                    last_synced_at = excluded.last_synced_at,
+                    page_url = excluded.page_url,
+                    source_playtime_minutes = excluded.source_playtime_minutes",
+                new
+                {
+                    game.GameId,
+                    link.ExternalId,
+                    LastSyncedAt = link.LastSyncedAt?.ToString(DateFormat, CultureInfo.InvariantCulture),
+                    link.PageUrl,
+                    link.SourcePlaytimeMinutes
+                }, tx);
         }
 
         /// <summary>

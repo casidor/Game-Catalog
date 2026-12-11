@@ -21,7 +21,16 @@ namespace Game_Catalog.ViewModels
         public string Subtitle { get; }
 
         /// <summary> What the import will do with the game. </summary>
-        public string Badge { get; }
+        [ObservableProperty]
+        private string _badge;
+
+        /// <summary> A game IGDB does not know can be added by hand from its row, until it is added. </summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(IsInteractive))]
+        private bool _canAddByHand;
+
+        /// <summary> The row reacts to the pointer: it can be chosen or has the button to add the game by hand. </summary>
+        public bool IsInteractive => IsSelectable || CanAddByHand;
 
         /// <summary> Only new games and games to link can be chosen. </summary>
         public bool IsSelectable { get; }
@@ -50,7 +59,7 @@ namespace Game_Catalog.ViewModels
                 : $"{(game.PlaytimeMinutes / 60.0).ToString("0.#", CultureInfo.CurrentCulture)} год у Steam";
             Subtitle = string.Join(" · ", new[] { match?.Developer, played }.Where(p => !string.IsNullOrWhiteSpace(p)));
 
-            Badge = candidate.Kind switch
+            _badge = candidate.Kind switch
             {
                 SteamImportKind.New => $"Нова · {StatusName(candidate.Status)}",
                 SteamImportKind.LinkExisting => $"Буде прив'язано до «{candidate.ExistingTitle}»",
@@ -59,6 +68,7 @@ namespace Game_Catalog.ViewModels
             };
 
             IsSelectable = candidate.Kind is SteamImportKind.New or SteamImportKind.LinkExisting;
+            _canAddByHand = candidate.Kind == SteamImportKind.NotInIgdb;
             _isChecked = IsSelectable;
         }
 
@@ -71,6 +81,13 @@ namespace Game_Catalog.ViewModels
                 return;
             }
             CheckedChanged?.Invoke();
+        }
+
+        /// <summary> Marks the game as added by hand: it is in the catalog and linked to Steam now. </summary>
+        public void MarkAdded()
+        {
+            CanAddByHand = false;
+            Badge = "Додано вручну";
         }
 
         /// <summary> Loads the cover in the background; the row stays usable without it. </summary>
