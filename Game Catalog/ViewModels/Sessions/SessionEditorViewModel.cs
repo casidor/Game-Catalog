@@ -95,8 +95,9 @@ namespace Game_Catalog.ViewModels
         /// <param name="session"> Session to edit, or null to add a new one. </param>
         /// <param name="presetGameId"> Game selected for a new session, or null. </param>
         /// <param name="askForEnd">
-        /// True for an ongoing session that cannot be ended now (it has run longer than allowed):
-        /// the session is marked as ended, the end day is preset to the start day and the end time is left empty.
+        /// True for an ongoing session whose real end is unknown (it has run longer than allowed, or the application
+        /// closed without ending it): the session is marked as ended, the end day is preset to the start day
+        /// and the end time is left empty.
         /// </param>
         public SessionEditorViewModel(PlaySession? session = null, int? presetGameId = null, bool askForEnd = false)
         {
@@ -137,7 +138,9 @@ namespace Game_Catalog.ViewModels
                 EndDate = begin.Date;
                 EndTime = null;
                 IsOngoing = false;
-                ErrorMessage = $"Сесія триває понад {PlaySession.MaxDuration.Days} діб і не може завершитися зараз. Вкажіть фактичний час завершення.";
+                ErrorMessage = DateTime.Now - session.StartTime > PlaySession.MaxDuration
+                    ? $"Сесія триває понад {PlaySession.MaxDuration.Days} діб і не може завершитися зараз. Вкажіть фактичний час завершення."
+                    : "Застосунок закрився, не завершивши сесію. Вкажіть фактичний час завершення.";
             }
             else
             {
