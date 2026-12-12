@@ -223,6 +223,33 @@
 							<Button Grid.Column="1" Content="Перевірити з'єднання"
 									Command="{Binding Integrations.CheckSteamCommand}"/>
 						</Grid>
+
+						<!-- The Steam client on this computer needs no key, so it stands apart from the profile -->
+						<Border Margin="0,8,0,0" Padding="0,12,0,0"
+								BorderBrush="{DynamicResource SidebarBorder}" BorderThickness="0,1,0,0">
+							<StackPanel Spacing="8">
+								<TextBlock Text="На цьому комп'ютері" FontWeight="SemiBold"/>
+								<TextBlock Text="{Binding Integrations.LocalSteamText}" TextWrapping="Wrap"/>
+								<Expander Header="{Binding Integrations.InstalledHeader}" HorizontalAlignment="Stretch"
+										  IsVisible="{Binding Integrations.HasLocalSteamGames}">
+									<ScrollViewer MaxHeight="240">
+										<ItemsControl ItemsSource="{Binding Integrations.LocalSteamGames}">
+											<ItemsControl.ItemTemplate>
+												<DataTemplate x:DataType="vm:InstalledSteamRow">
+													<Grid ColumnDefinitions="*,Auto" Margin="0,3" Background="Transparent"
+														  ToolTip.Tip="{Binding InstallPath}">
+														<TextBlock Grid.Column="0" Text="{Binding Name}"
+																   TextTrimming="CharacterEllipsis"/>
+														<TextBlock Grid.Column="1" Margin="12,0,0,0" Opacity="0.6"
+																   Text="{Binding SizeText, TargetNullValue={StaticResource NoValue}}"/>
+													</Grid>
+												</DataTemplate>
+											</ItemsControl.ItemTemplate>
+										</ItemsControl>
+									</ScrollViewer>
+								</Expander>
+							</StackPanel>
+						</Border>
 					</StackPanel>
 				</Border>
 			</StackPanel>

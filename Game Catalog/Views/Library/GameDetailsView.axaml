@@ -44,7 +44,7 @@
 					<HyperlinkButton Grid.Column="1" Padding="0" Margin="12,0,0,0"
 									 VerticalAlignment="Center"
 									 NavigateUri="{Binding SteamClientUri}"
-									 ToolTip.Tip="Відкрити гру в клієнті Steam"
+									 ToolTip.Tip="{Binding SteamBadgeTip}"
 									 IsVisible="{Binding IsInSteam}">
 						<Border Padding="10,4" CornerRadius="12"
 								Background="{DynamicResource CardBackground}"
@@ -101,6 +101,7 @@
 							<Button Classes="accent" Height="40"
 									HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
 									Content="▶ Грати" Command="{Binding PlayCommand}"
+									ToolTip.Tip="{Binding PlayTip}"
 									IsVisible="{Binding ShowPlay}"/>
 							<Button Classes="accent" Height="40"
 									HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"

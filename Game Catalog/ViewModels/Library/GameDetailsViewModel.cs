@@ -109,10 +109,31 @@ namespace Game_Catalog.ViewModels
         public bool IsPlaying => ActiveSession != null;
 
         /// <summary> "Play" is offered when the game has a launch file. </summary>
-        public bool ShowPlay => HasMainAction && !IsPlaying && !Game.IsUnreleased && Game.ExecutablePath.Length > 0;
+        public bool ShowPlay => HasMainAction && !IsPlaying && !Game.IsUnreleased
+            && (IsInstalledInSteam || Game.ExecutablePath.Length > 0);
 
         /// <summary> Without a launch file the same place offers to start a session by hand. </summary>
-        public bool ShowStartSession => HasMainAction && !IsPlaying && !Game.IsUnreleased && Game.ExecutablePath.Length == 0;
+        public bool ShowStartSession => HasMainAction && !IsPlaying && !Game.IsUnreleased
+            && !IsInstalledInSteam && Game.ExecutablePath.Length == 0;
+
+        /// <summary> Tells how "Play" starts the game: Steam goes first, the launch file is the fallback. </summary>
+        public string PlayTip => IsInstalledInSteam ? "Запустити через Steam" : "Запустити файл гри";
+
+        /// <summary>
+        /// The game as installed by the Steam client on this computer; null when it is not installed there.
+        /// Read when the page is shown, because the game may be installed or removed in Steam at any time.
+        /// </summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(IsInstalledInSteam), nameof(ShowPlay), nameof(ShowStartSession), nameof(PlayTip))]
+        private LocalSteamGame? _steamInstall;
+
+        /// <summary> True when the game is installed by the local Steam, so "Play" starts it through Steam. </summary>
+        public bool IsInstalledInSteam => SteamInstall != null;
+
+        /// <summary> True when the Steam client was found on this computer, so the Steam badge can open the game in it. </summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(SteamClientUri), nameof(SteamBadgeTip))]
+        private bool _hasSteamClient;
 
         /// <summary> An unreleased game cannot be played yet: the place of the main button says when it comes out. </summary>
         public bool ShowUnreleased => HasMainAction && Game.IsUnreleased;
@@ -155,6 +176,17 @@ namespace Game_Catalog.ViewModels
             LoadLinks();
             LoadSteamLink();
             _ = LoadActiveSessionAsync();
+            _ = LoadLocalSteamAsync();
+        }
+
+        /// <summary> Reads whether the Steam client is on this computer and has the game installed. </summary>
+        private async Task LoadLocalSteamAsync()
+        {
+            var local = await Task.Run(LocalSteam.Read);
+            HasSteamClient = local.ClientFound;
+            SteamInstall = uint.TryParse(Game.SteamAppId, out var appId) && local.Games.TryGetValue(appId, out var game)
+                ? game
+                : null;
         }
 
         /// <summary> Pages of the game in IGDB and Steam; an address that is not a valid link is skipped. </summary>
@@ -167,10 +199,15 @@ namespace Game_Catalog.ViewModels
         public bool IsInSteam => Game.IsInSteam;
 
         /// <summary>
-        /// Store page of the game in the Steam client, opened from the Steam badge; null when the game is not in Steam.
-        /// The steam: scheme is handled by the installed client; the web page stays among the links.
+        /// Store page of the game in the Steam client, opened from the Steam badge; null when the game is not in Steam
+        /// or there is no client on this computer. Then the badge only marks the game; the web page stays among the links.
         /// </summary>
-        public Uri? SteamClientUri => Game.SteamAppId is { } appId ? new Uri($"steam://store/{appId}") : null;
+        public Uri? SteamClientUri =>
+            HasSteamClient && Game.SteamAppId is { } appId ? new Uri($"steam://store/{appId}") : null;
+
+        /// <summary> Tip of the Steam badge: what a click does, or why it does nothing. </summary>
+        public string SteamBadgeTip =>
+            HasSteamClient ? "Відкрити гру в клієнті Steam" : "Клієнт Steam на цьому комп'ютері не знайдено";
 
         /// <summary> Steam record of the game with its play time; null when the game is not in Steam. </summary>
         [ObservableProperty]
@@ -349,6 +386,16 @@ namespace Game_Catalog.ViewModels
         [RelayCommand]
         private async Task PlayAsync()
         {
+            if (SteamInstall != null && uint.TryParse(Game.SteamAppId, out var appId))
+            {
+                var steam = LocalSteam.RunGame(appId);
+                if (steam.Result == LaunchResult.Started)
+                    await BeginSessionAsync("Гру запущено, але сесію не розпочато");
+                else
+                    await Dialogs.Current.ErrorAsync("Не вдалося запустити гру через Steam", string.Empty, steam.Error!);
+                return;
+            }
+
             var path = Game.ExecutablePath;
             var outcome = GameInstall.Launch(path);
 

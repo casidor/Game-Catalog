@@ -47,6 +47,19 @@ namespace Game_Catalog.ViewModels
             UiScale.Changed += () => SelectedScale = new ScaleOption(UiScale.Current);
         }
 
+        /// <summary> The local Steam changes outside the application, so it is read each time the tab is shown. </summary>
+        public override void OnNavigatedTo()
+        {
+            if (IsIntegrationsTab)
+                _ = Integrations.LoadLocalSteamAsync();
+        }
+
+        partial void OnSelectedTabIndexChanged(int value)
+        {
+            if (IsIntegrationsTab)
+                _ = Integrations.LoadLocalSteamAsync();
+        }
+
         partial void OnSelectedScaleChanged(ScaleOption value)
         {
             if (value.Value != UiScale.Current)
