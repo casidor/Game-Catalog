@@ -90,6 +90,7 @@ namespace Game_Catalog.ViewModels
             ArchivePage.GameSelected += game => NavigateToGame(game, ArchivePage);
             StatisticsPage.GameSelected += gameId => OpenGame(gameId, StatisticsPage);
             StatisticsPage.StudioSelected += studioId => OpenStudio(studioId, StatisticsPage);
+            SettingsPage.GameSelected += gameId => OpenGame(gameId, SettingsPage);
         }
 
         /// <summary> Raised when the application cannot continue and the window must close. </summary>

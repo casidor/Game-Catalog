@@ -255,20 +255,34 @@ namespace Game_Catalog.ViewModels
         /// Initializes the dialog for adding by hand a Steam game that IGDB does not know: the Steam link is fixed,
         /// the title, the status and the platform of this computer are filled in, the rest is up to the player.
         /// </summary>
-        public static AddGameViewModel ForSteamGame(SteamOwnedGame steam, GameStatus status) => new(steam, status);
+        public static AddGameViewModel ForSteamGame(SteamOwnedGame steam, GameStatus status) =>
+            new(steam.AppId, steam.Name, steam.PlaytimeMinutes, status);
 
-        private AddGameViewModel(SteamOwnedGame steam, GameStatus status) : this()
+        /// <summary>
+        /// Initializes the dialog for adding a game installed by the Steam client on this computer: as for a Steam game,
+        /// plus the install folder and the size counted by Steam. No Steam account is read, so there is no play time.
+        /// </summary>
+        public static AddGameViewModel ForLocalSteamGame(uint appId, LocalSteamGame installed)
+        {
+            var vm = new AddGameViewModel(appId, installed.Name, null, GameStatus.Planned);
+            vm.InstallPath = installed.InstallPath;
+            vm.SizeGb = installed.SizeGb;
+            return vm;
+        }
+
+        private AddGameViewModel(uint appId, string name, int? playtimeMinutes, GameStatus status) : this()
         {
             WindowTitle = "Додати гру зі Steam";
             _steamLink = new ExternalLink
             {
-                ExternalId = steam.AppId.ToString(),
-                PageUrl = SteamService.StorePageUrl(steam.AppId),
-                LastSyncedAt = DateTime.Now,
-                SourcePlaytimeMinutes = steam.PlaytimeMinutes
+                ExternalId = appId.ToString(),
+                PageUrl = SteamService.StorePageUrl(appId),
+                // Without a play time nothing was taken from the account, so there was no sync yet
+                LastSyncedAt = playtimeMinutes != null ? DateTime.Now : null,
+                SourcePlaytimeMinutes = playtimeMinutes
             };
 
-            Title = steam.Name;
+            Title = name;
             Status = status;
 
             // Only a platform that is already in the dictionary is checked; the editor does not add dictionary items

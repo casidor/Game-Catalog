@@ -1,6 +1,7 @@
 ﻿using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Game_Catalog.Data.Repositories;
 using Game_Catalog.Services;
 using System;
 using System.Collections.Generic;
@@ -9,8 +10,17 @@ using System.Threading.Tasks;
 
 namespace Game_Catalog.ViewModels
 {
-    /// <summary> A game installed by the local Steam client, as listed on the integrations tab. </summary>
-    public sealed record InstalledSteamRow(string Name, string InstallPath, string? SizeText);
+    /// <summary>
+    /// A game installed by the local Steam client, as listed on the integrations tab.
+    /// GameId names the game of the library linked to the same Steam app, or is null when there is none.
+    /// </summary>
+    public sealed record InstalledSteamRow(uint AppId, LocalSteamGame Game, string? SizeText, int? GameId)
+    {
+        public bool IsInLibrary => GameId != null;
+
+        /// <summary> What a click does, with the folder of the game. </summary>
+        public string Tip => (IsInLibrary ? "Відкрити гру" : "Додати гру до бібліотеки") + "\n" + Game.InstallPath;
+    }
 
     /// <summary> Result of the last connection check. </summary>
     public enum ConnectionState { Unknown, Checking, Connected, Failed }
@@ -147,17 +157,56 @@ namespace Game_Catalog.ViewModels
 
         public bool HasLocalSteamGames => LocalSteamGames.Count > 0;
 
-        /// <summary> Reads the local Steam client: where it is and which games it has installed. </summary>
+        /// <summary> Raised with the id of a game of the library chosen in the list, to open its details. </summary>
+        public event Action<int>? GameSelected;
+
+        /// <summary>
+        /// Reads the local Steam client: where it is and which games it has installed, each matched with the game
+        /// of the library linked to the same Steam app. Without the library the list is still shown, just unmatched.
+        /// </summary>
         public async Task LoadLocalSteamAsync()
         {
             var local = await Task.Run(LocalSteam.Read);
+
+            Dictionary<string, int> inLibrary;
+            try
+            {
+                inLibrary = SteamRepository.GetMainGameLinks()
+                    .Where(link => link.SteamAppId != null)
+                    .GroupBy(link => link.SteamAppId!)
+                    .ToDictionary(group => group.Key, group => group.First().GameId);
+            }
+            catch (Data.DatabaseException)
+            {
+                inLibrary = new Dictionary<string, int>();
+            }
+
             LocalSteamText = local.ClientFound
                 ? $"Клієнт Steam: {local.ClientPath}"
                 : "Клієнт Steam не знайдено: запуск ігор через Steam і теки встановлення зі Steam недоступні.";
-            LocalSteamGames = local.Games.Values
-                .OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)
-                .Select(g => new InstalledSteamRow(g.Name, g.InstallPath, g.SizeGb is { } s ? $"{s:0.0} ГБ" : null))
+            LocalSteamGames = local.Games
+                .OrderBy(pair => pair.Value.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Select(pair => new InstalledSteamRow(pair.Key, pair.Value,
+                    pair.Value.SizeGb is { } s ? $"{s:0.0} ГБ" : null,
+                    inLibrary.TryGetValue(pair.Key.ToString(), out var gameId) ? gameId : null))
                 .ToList();
+        }
+
+        /// <summary>
+        /// Opens the details of a game that is in the library; for any other game opens the editor to add it
+        /// with its Steam link, folder and size, then reads the list again.
+        /// </summary>
+        [RelayCommand]
+        private async Task OpenInstalledGameAsync(InstalledSteamRow row)
+        {
+            if (row.GameId is { } gameId)
+            {
+                GameSelected?.Invoke(gameId);
+                return;
+            }
+
+            if (await Dialogs.Current.ShowLocalSteamGameEditorAsync(row.AppId, row.Game) != null)
+                await LoadLocalSteamAsync();
         }
 
         /// <summary> SteamID64 found for the profile, shown read-only; null until a successful check. </summary>

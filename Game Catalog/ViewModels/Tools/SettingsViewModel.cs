@@ -42,8 +42,12 @@ namespace Game_Catalog.ViewModels
         [ObservableProperty]
         private ScaleOption _selectedScale = new(UiScale.Current);
 
+        /// <summary> Raised with the id of a game chosen on a tab, to open its details; "Back" returns here. </summary>
+        public event System.Action<int>? GameSelected;
+
         public SettingsViewModel()
         {
+            Integrations.GameSelected += gameId => GameSelected?.Invoke(gameId);
             UiScale.Changed += () => SelectedScale = new ScaleOption(UiScale.Current);
         }
 

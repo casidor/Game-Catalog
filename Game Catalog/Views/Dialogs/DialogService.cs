@@ -289,6 +289,16 @@ public sealed class DialogService : IDialogService
     }
 
     /// <inheritdoc/>
+    public async Task<Game?> ShowLocalSteamGameEditorAsync(uint appId, LocalSteamGame installed)
+    {
+        if (Owner is not { } owner) return null;
+
+        var vm = AddGameViewModel.ForLocalSteamGame(appId, installed);
+        await new AddGameWindow { DataContext = vm }.ShowDialog(owner);
+        return vm.SavedGame;
+    }
+
+    /// <inheritdoc/>
     public async Task<Game?> ShowNewDlcEditorAsync(Game parent)
     {
         if (Owner is not { } owner) return null;
