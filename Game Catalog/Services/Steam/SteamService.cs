@@ -30,6 +30,9 @@ namespace Game_Catalog.Services
         private const string HiddenGamesMessage =
             "Список ігор у профілі приховано. У Steam відкрийте «Деталі ігор» у налаштуваннях приватності профілю.";
 
+        /// <summary> Language of achievement names; Steam falls back to English when a game has no translation. </summary>
+        private const string AchievementLanguage = "ukrainian";
+
         private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
 
         private static SteamSettings Keys => SettingsService.Current.Steam;
@@ -124,6 +127,59 @@ namespace Game_Catalog.Services
 
             var game = owned.OwnedGames.FirstOrDefault(g => g.AppId == appId);
             return game == null ? null : (int)game.PlaytimeForever.TotalMinutes;
+        }
+
+        /// <summary>
+        /// Returns the achievements of one game for the profile from the settings, or an empty list when the game has none.
+        /// Throws SteamException when a request fails.
+        /// </summary>
+        public static async Task<IReadOnlyList<SteamAchievement>> GetAchievementsAsync(uint appId)
+        {
+            if (!HasKeys)
+                throw new SteamException("Вкажіть API-ключ і профіль у налаштуваннях, вкладка «Інтеграції».");
+
+            var factory = new SteamWebInterfaceFactory(Keys.ApiKey!);
+            var steamId = await GetSteamIdAsync(factory);
+            var stats = factory.CreateSteamWebInterface<SteamUserStats>(Http);
+
+            // A game without achievements has no list in its schema; the player and global requests
+            // fail for such a game, so they are not made
+            var schema = (await RunAsync(() => stats.GetSchemaForGameAsync(appId, AchievementLanguage))).Data;
+            var defined = schema?.AvailableGameStats?.Achievements;
+            if (defined == null || defined.Count == 0)
+                return Array.Empty<SteamAchievement>();
+
+            var player = (await RunAsync(() => stats.GetPlayerAchievementsAsync(appId, steamId))).Data;
+            var unlocked = player?.Achievements?
+                .Where(a => a.Achieved > 0 && !string.IsNullOrEmpty(a.APIName))
+                .DistinctBy(a => a.APIName)
+                .ToDictionary(a => a.APIName, a => a.UnlockTime.ToLocalTime(), StringComparer.Ordinal)
+                ?? new Dictionary<string, DateTime>(StringComparer.Ordinal);
+
+            var global = (await RunAsync(() => stats.GetGlobalAchievementPercentagesForAppAsync(appId))).Data;
+            var percents = global?
+                .Where(p => !string.IsNullOrEmpty(p.Name))
+                .DistinctBy(p => p.Name)
+                .ToDictionary(p => p.Name, p => Math.Clamp((double)p.Percent, 0, 100), StringComparer.Ordinal)
+                ?? new Dictionary<string, double>(StringComparer.Ordinal);
+
+            return defined
+                .Where(a => !string.IsNullOrWhiteSpace(a.Name))
+                .DistinctBy(a => a.Name.Trim())
+                .Select(a =>
+                {
+                    var code = a.Name.Trim();
+                    DateTime? unlockedAt = unlocked.TryGetValue(code, out var time) ? time : null;
+                    var icon = unlockedAt != null ? a.Icon : a.Icongray;
+                    return new SteamAchievement(
+                        code,
+                        string.IsNullOrWhiteSpace(a.DisplayName) ? code : a.DisplayName.Trim(),
+                        string.IsNullOrWhiteSpace(a.Description) ? null : a.Description.Trim(),
+                        unlockedAt,
+                        string.IsNullOrWhiteSpace(icon) ? null : icon,
+                        percents.TryGetValue(code, out var percent) ? percent : null);
+                })
+                .ToList();
         }
 
         /// <summary> Address of the store page of a game. </summary>

@@ -7,15 +7,23 @@
 
 	<Grid RowDefinitions="40,*" Margin="8,0,8,8">
 
-		<!-- Summary row: live counts on the left, adding on the right -->
+		<!-- Summary row: live counts on the left, search and adding on the right -->
 		<Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="8,0"
 			  IsVisible="{Binding !IsEmpty}">
 			<TextBlock Grid.Column="0" Text="{Binding SummaryText}"
 					   Opacity="0.7" VerticalAlignment="Center"/>
-			<Button Grid.Column="1" Content="+ Додати ціль"
-					Command="{Binding AddCommand}"
-					IsVisible="{Binding CanAdd}"
-					VerticalAlignment="Center"/>
+			<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+				<TextBlock Text="{Binding Table.SearchSummary}"
+						   IsVisible="{Binding Table.SearchSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+						   FontSize="12" Opacity="0.6" VerticalAlignment="Center"/>
+				<TextBox Text="{Binding Table.SearchText}"
+						 PlaceholderText="🔍 Пошук цілі..."
+						 Width="220" VerticalAlignment="Center"/>
+				<Button Content="+ Додати ціль"
+						Command="{Binding AddCommand}"
+						IsVisible="{Binding CanAdd}"
+						VerticalAlignment="Center"/>
+			</StackPanel>
 		</Grid>
 
 		<!-- Goals of the game -->

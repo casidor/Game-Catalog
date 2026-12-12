@@ -4,6 +4,7 @@ using Microsoft.Data.Sqlite;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace Game_Catalog.Data.Repositories
 {
@@ -35,11 +36,26 @@ namespace Game_Catalog.Data.Repositories
                 InsertLink(connection, null, gameId, "Steam", appId, pageUrl, playtimeMinutes);
             });
 
-        /// <summary> Writes the play time of the game in Steam, marked as synced now. </summary>
-        public static void UpdatePlaytime(int gameId, int playtimeMinutes) =>
-            Db.Run("Не вдалося оновити час гри зі Steam", () =>
+        /// <summary> Returns the stored achievements of the game with their icons and whether they are unlocked. </summary>
+        public static List<StoredAchievementIcon> GetAchievementIcons(int gameId) =>
+            Db.Run("Не вдалося завантажити досягнення гри", () =>
             {
                 using var connection = Db.Open();
+                return connection.Query<StoredAchievementIcon>(@"
+                    SELECT steam_achievement_code AS code,
+                           achievement_icon_path AS icon_path,
+                           unlocked_at IS NOT NULL AS is_unlocked
+                    FROM Achievement
+                    WHERE game_id = @gameId", new { gameId }).AsList();
+            });
+
+        /// <summary>
+        /// Writes what was taken from Steam in one transaction: the play time, the time of the sync and the achievements.
+        /// Achievements are matched by their code; those Steam no longer gives are removed.
+        /// </summary>
+        public static void SaveSync(int gameId, int playtimeMinutes, IReadOnlyList<SyncedAchievement> achievements) =>
+            Db.InTransaction("Не вдалося зберегти дані зі Steam", (connection, tx) =>
+            {
                 connection.Execute(@"
                     UPDATE GameExternalId
                     SET source_playtime_minutes = @playtimeMinutes, last_synced_at = @syncedAt
@@ -49,7 +65,34 @@ namespace Game_Catalog.Data.Repositories
                         gameId,
                         playtimeMinutes,
                         syncedAt = DateTime.Now.ToString(DateFormat, CultureInfo.InvariantCulture)
-                    });
+                    }, tx);
+
+                connection.Execute(@"
+                    DELETE FROM Achievement
+                    WHERE game_id = @gameId AND steam_achievement_code NOT IN @codes",
+                    new { gameId, codes = achievements.Select(a => a.Code).ToList() }, tx);
+
+                connection.Execute(@"
+                    INSERT INTO Achievement (game_id, steam_achievement_code, achievement_name, achievement_description,
+                                             unlocked_at, achievement_icon_path, global_unlock_percent)
+                    VALUES (@gameId, trim(@Code), trim(@Name), NULLIF(trim(@Description), ''),
+                            @UnlockedAt, @IconPath, @GlobalPercent)
+                    ON CONFLICT (game_id, steam_achievement_code) DO UPDATE SET
+                        achievement_name        = excluded.achievement_name,
+                        achievement_description = excluded.achievement_description,
+                        unlocked_at             = excluded.unlocked_at,
+                        achievement_icon_path   = excluded.achievement_icon_path,
+                        global_unlock_percent   = excluded.global_unlock_percent",
+                    achievements.Select(a => new
+                    {
+                        gameId,
+                        a.Code,
+                        a.Name,
+                        a.Description,
+                        UnlockedAt = a.UnlockedAt?.ToString(DateFormat, CultureInfo.InvariantCulture),
+                        a.IconPath,
+                        a.GlobalPercent
+                    }), tx);
             });
 
         /// <summary>

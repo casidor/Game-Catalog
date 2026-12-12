@@ -53,6 +53,10 @@ namespace Game_Catalog.Services
         public static string PlatformFolder(int platformId) =>
             Path.Combine(Folder, "platforms", platformId.ToString(CultureInfo.InvariantCulture));
 
+        /// <summary> Absolute folder for the achievement icons of the game. </summary>
+        public static string AchievementFolder(int gameId) =>
+            Path.Combine(Folder, "games", gameId.ToString(CultureInfo.InvariantCulture), "achievements");
+
         /// <summary>
         /// Puts the image into the game folder and returns its stored path.
         /// Throws <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> on failure.
@@ -66,6 +70,13 @@ namespace Game_Catalog.Services
         /// </summary>
         public static string ImportPlatformIcon(string source, int platformId) =>
             Import(source, PlatformFolder(platformId));
+
+        /// <summary>
+        /// Puts the achievement icon into the folder of the game and returns its stored path.
+        /// Throws <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> on failure.
+        /// </summary>
+        public static string ImportAchievementIcon(string source, int gameId) =>
+            Import(source, AchievementFolder(gameId));
 
         /// <summary>
         /// Copies the file into the folder under a new unique name and returns its stored path.

@@ -25,9 +25,10 @@ namespace Game_Catalog.ViewModels
         /// <summary> Raised when the user leaves the page: back, or after archiving, restoring or deleting. </summary>
         public event Action? BackRequested;
 
-        /// <summary> Index of the selected page tab: 0 details, 1 sessions, 2 goals, 3 DLC. </summary>
+        /// <summary> Index of the selected page tab: 0 details, 1 sessions, 2 goals, 3 DLC, 4 achievements. </summary>
         [ObservableProperty]
-        [NotifyPropertyChangedFor(nameof(IsDetailsTab), nameof(IsSessionsTab), nameof(IsGoalsTab), nameof(IsDlcTab))]
+        [NotifyPropertyChangedFor(nameof(IsDetailsTab), nameof(IsSessionsTab), nameof(IsGoalsTab), nameof(IsDlcTab),
+            nameof(IsAchievementsTab))]
         private int _selectedTabIndex;
 
         /// <summary> True when the details tab is selected. </summary>
@@ -42,6 +43,9 @@ namespace Game_Catalog.ViewModels
         /// <summary> True when the DLC tab is selected. </summary>
         public bool IsDlcTab => SelectedTabIndex == 3;
 
+        /// <summary> True when the achievements tab is selected. </summary>
+        public bool IsAchievementsTab => SelectedTabIndex == 4;
+
         /// <summary> Sessions tab of the game. Loaded every time the tab is opened. </summary>
         public GameSessionsTabViewModel Sessions { get; }
 
@@ -50,6 +54,9 @@ namespace Game_Catalog.ViewModels
 
         /// <summary> DLC tab of the game. Loaded every time the tab is opened. </summary>
         public GameDlcTabViewModel Dlc { get; }
+
+        /// <summary> Achievements tab of the game, shown only for games in Steam. Loaded every time the tab is opened. </summary>
+        public GameAchievementsTabViewModel Achievements { get; }
 
         public string Title => Game.GameTitle;
         public bool IsArchived => Game.IsArchived;
@@ -133,6 +140,7 @@ namespace Game_Catalog.ViewModels
             Goals = new GameGoalsTabViewModel(game);
             Sessions = new GameSessionsTabViewModel(game);
             Dlc = new GameDlcTabViewModel(game);
+            Achievements = new GameAchievementsTabViewModel(game, SyncSteamCommand);
 
             // The total play time of the game depends on its sessions.
             Sessions.SessionsChanged += () => _ = ReloadAsync();
@@ -177,39 +185,34 @@ namespace Game_Catalog.ViewModels
         public TimeSpan? SteamPlayTime =>
             SteamLink?.SourcePlaytimeMinutes is { } minutes ? TimeSpan.FromMinutes(minutes) : null;
 
-        /// <summary> Tip of the refresh button with the time the Steam play time was taken, so it is clear the value is a snapshot. </summary>
-        public string SteamRefreshTip =>
-            SteamLink?.LastSyncedAt is { } syncedAt
-                ? $"Оновити час зі Steam\nСтаном на {syncedAt:dd.MM.yyyy HH:mm}"
-                : "Оновити час зі Steam";
+        /// <summary> Tip of the sync button with the time of the last sync, so it is clear the values are a snapshot. </summary>
+        public string SteamRefreshTip => SteamSyncTip(SteamLink?.LastSyncedAt);
 
-        /// <summary> Takes the current play time of the game from Steam. On any failure the previous value stays. </summary>
+        /// <summary> Tip of a Steam sync button, shared by the details and the achievements tab. </summary>
+        public static string SteamSyncTip(DateTime? syncedAt) =>
+            syncedAt is { } at
+                ? $"Синхронізувати зі Steam\nСтаном на {at:dd.MM.yyyy HH:mm}"
+                : "Синхронізувати зі Steam";
+
+        /// <summary>
+        /// Takes the play time and the achievements of the game from Steam together. On a failure nothing changes;
+        /// icons that could not be downloaded stay empty and are tried again on the next sync.
+        /// </summary>
         [RelayCommand]
-        private async Task RefreshSteamPlayTimeAsync()
+        private async Task SyncSteamAsync()
         {
-            const string errorTitle = "Не вдалося оновити час зі Steam";
+            const string errorTitle = "Не вдалося синхронізувати зі Steam";
             if (!uint.TryParse(Game.SteamAppId, out var appId)) return;
 
-            int? minutes;
+            SteamSyncResult result;
             try
             {
-                minutes = await SteamService.GetPlaytimeAsync(appId);
+                result = await SteamSyncService.SyncGameAsync(Game.GameId, appId);
             }
             catch (SteamException ex)
             {
                 await Dialogs.Current.AlertAsync(errorTitle, ex.Message);
                 return;
-            }
-
-            if (minutes is not { } value)
-            {
-                await Dialogs.Current.AlertAsync(errorTitle, "Гри немає в бібліотеці профілю Steam із налаштувань.");
-                return;
-            }
-
-            try
-            {
-                SteamRepository.UpdatePlaytime(Game.GameId, value);
             }
             catch (DatabaseException ex)
             {
@@ -218,6 +221,12 @@ namespace Game_Catalog.ViewModels
             }
 
             LoadSteamLink();
+            Achievements.Reload(SteamLink?.LastSyncedAt);
+
+            if (result.FailedIcons > 0)
+                await Dialogs.Current.AlertAsync("Синхронізацію зі Steam завершено",
+                    $"Не вдалося завантажити іконок досягнень: {result.FailedIcons}. " +
+                    "Їх буде завантажено під час наступної синхронізації.");
         }
 
         /// <summary> Reads the Steam record of the game. A failure only hides the Steam play time. </summary>
@@ -287,6 +296,8 @@ namespace Game_Catalog.ViewModels
                 Goals.Reload();
             else if (value == 3)
                 Dlc.Reload();
+            else if (value == 4)
+                Achievements.Reload(SteamLink?.LastSyncedAt);
         }
 
         /// <summary> Raises change notifications for everything shown on the page. </summary>
