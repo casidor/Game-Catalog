@@ -488,39 +488,11 @@ namespace Game_Catalog.ViewModels
             await AfterSessionChangeAsync();
         }
 
-        /// <summary>
-        /// Starts a session by hand: asks about the status first, so the time of the question is not counted.
-        /// Closing the question cancels the start; the status changes only once the session has started.
-        /// </summary>
+        /// <summary> Starts a session by hand (see <see cref="ManualSession.StartAsync"/>) and reloads the page. </summary>
         private async Task BeginManualSessionAsync()
         {
-            const string errorTitle = "Не вдалося розпочати сесію";
-
-            bool? changeStatus;
-            try
-            {
-                changeStatus = await GameStatusRules.AskPlayingAsync(Game.GameId);
-            }
-            catch (DatabaseException ex)
-            {
-                await ShowErrorAsync(errorTitle, ex);
-                return;
-            }
-            if (changeStatus == null) return;
-
-            try
-            {
-                SessionRepository.Start(Game.GameId);
-            }
-            catch (DatabaseException ex)
-            {
-                await ShowErrorAsync(errorTitle, ex);
-                return;
-            }
-
-            if (changeStatus == true)
-                await GameStatusRules.SetPlayingAsync(Game.GameId);
-            await AfterSessionChangeAsync();
+            if (await ManualSession.StartAsync(Game.GameId))
+                await AfterSessionChangeAsync();
         }
 
         /// <summary> Reloads the game (total time, running session) and the sessions tab if it is open. </summary>
