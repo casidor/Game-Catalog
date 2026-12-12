@@ -18,6 +18,9 @@ namespace Game_Catalog.ViewModels
     /// Dialog that imports the Steam library: loads the games with what will be done with each,
     /// lets the player choose them, imports the chosen ones and shows what happened.
     /// </summary>
+    /// <summary> One total of a finished import: what was done and with how many games. </summary>
+    public sealed record ImportSummaryRow(string Label, int Count);
+
     public partial class SteamImportViewModel : ViewModelBase
     {
         /// <summary> How many covers are downloaded at once; the list can hold hundreds of games. </summary>
@@ -78,8 +81,16 @@ namespace Game_Catalog.ViewModels
         [ObservableProperty]
         private bool _isStopping;
 
+        /// <summary> Heading of the summary: finished, or stopped before all chosen games were done. </summary>
         [ObservableProperty]
-        private string _summaryText = string.Empty;
+        private string _summaryTitle = string.Empty;
+
+        /// <summary> Totals of the import; rows of what did not happen are left out, except imported and linked. </summary>
+        public ObservableCollection<ImportSummaryRow> SummaryRows { get; } = new();
+
+        /// <summary> True when no Steam client was found on this computer, so no install folders were set. </summary>
+        [ObservableProperty]
+        private bool _isSteamClientMissing;
 
         public ObservableCollection<string> SummaryDetails { get; } = new();
 
@@ -197,14 +208,15 @@ namespace Game_Catalog.ViewModels
 
         private void ShowSummary(SteamImportSummary summary)
         {
-            var parts = new List<string>
-            {
-                $"Імпортовано: {summary.Imported}",
-                $"прив'язано: {summary.Linked}"
-            };
-            if (summary.Skipped.Count > 0) parts.Add($"пропущено: {summary.Skipped.Count}");
-            if (summary.NotDone > 0) parts.Add($"не імпортовано після зупинки: {summary.NotDone}");
-            SummaryText = string.Join(", ", parts) + ".";
+            SummaryTitle = summary.NotDone > 0 ? "Імпорт зупинено" : "Імпорт завершено";
+
+            SummaryRows.Clear();
+            SummaryRows.Add(new("Імпортовано", summary.Imported));
+            SummaryRows.Add(new("Прив'язано", summary.Linked));
+            if (summary.FoldersSet > 0) SummaryRows.Add(new("Теку встановлення вказано", summary.FoldersSet));
+            if (summary.Skipped.Count > 0) SummaryRows.Add(new("Пропущено", summary.Skipped.Count));
+            if (summary.NotDone > 0) SummaryRows.Add(new("Не імпортовано після зупинки", summary.NotDone));
+            IsSteamClientMissing = !summary.SteamClientFound;
 
             SummaryDetails.Clear();
             foreach (var line in summary.Skipped)

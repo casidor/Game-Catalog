@@ -90,15 +90,20 @@ namespace Game_Catalog.ViewModels
             ArchivePage.GameSelected += game => NavigateToGame(game, ArchivePage);
             StatisticsPage.GameSelected += gameId => OpenGame(gameId, StatisticsPage);
             StatisticsPage.StudioSelected += studioId => OpenStudio(studioId, StatisticsPage);
+            SettingsPage.GameSelected += gameId => OpenGame(gameId, SettingsPage);
+
+            // The tracking runs for the whole application, so its questions come from here, wherever the player is
+            GameTracker.SessionStarted += gameId => _ = OfferPlayingAfterLaunchAsync(gameId);
+            GameTracker.LaunchTimedOut += gameId => _ = OfferManualSessionAsync(gameId);
+            GameTracker.Failed += (title, ex) => _ = Dialogs.Current.ErrorAsync(title, ex.Message, ex);
         }
 
         /// <summary> Raised when the application cannot continue and the window must close. </summary>
         public event Action? CloseRequested;
 
-        /// <summary> Creates the database if needed and shows the first page. Called once after the window is loaded. </summary>
         /// <summary>
-        /// Asks what to do with sessions still in progress before the application exits.
-        /// Returns false if the application should stay open because the sessions could not be ended.
+        /// A session never outlives the application, so the sessions in progress end when it exits.
+        /// Returns false if the player chose to stay or the sessions could not be ended.
         /// </summary>
         public async Task<bool> ConfirmExitAsync()
         {
@@ -116,10 +121,9 @@ namespace Game_Catalog.ViewModels
 
             var list = string.Join("\n", active.Select(s => $"• {s.GameTitle} (з {s.StartTime:dd.MM HH:mm})"));
             var stop = await Dialogs.Current.ConfirmAsync("Сесія ще триває",
-                $"Не завершено:\n{list}\n\n" +
-                "Завершити зараз? Якщо вийти без завершення, сесія триватиме, доки ви її не завершите.",
-                "Завершити й вийти", "Вийти");
-            if (!stop) return true;
+                $"Не завершено:\n{list}\n\nПісля виходу сесію буде завершено.",
+                "Завершити й вийти", "Залишитися");
+            if (!stop) return false;
 
             try
             {
@@ -138,11 +142,12 @@ namespace Game_Catalog.ViewModels
                 var longList = string.Join("\n", tooLong.Select(s => $"• {s.GameTitle} (з {s.StartTime:dd.MM HH:mm})"));
                 await Dialogs.Current.AlertAsync("Деякі сесії не завершено",
                     $"Ці сесії тривають понад {PlaySession.MaxDuration.Days} діб, тому завершити їх зараз не можна:\n{longList}\n\n" +
-                    "Вкажіть фактичний час завершення кнопкою «Завершити» на сторінці гри.");
+                    "Під час наступного запуску буде запропоновано вказати їх фактичне завершення.");
             }
             return true;
         }
 
+        /// <summary> Creates the database if needed and shows the first page. Called once after the window is loaded. </summary>
         public void Start()
         {
             MediaStore.ClearTemp();
@@ -152,6 +157,71 @@ namespace Game_Catalog.ViewModels
             {
                 _ = FailStartAsync(ex);
                 return;
+            }
+
+            CurrentPage.OnNavigatedTo();
+            _ = EndSessionsLeftOpenAsync();
+        }
+
+        /// <summary>
+        /// A session never outlives the application, so the sessions still open at the start were left by a crash
+        /// or a power cut. They end at the last moment the previous run was alive; a session that cannot end then
+        /// (the moment is unknown or the session would break the length limit) gets its end entered by hand.
+        /// Only then the heartbeat starts, since it overwrites that moment.
+        /// </summary>
+        private async Task EndSessionsLeftOpenAsync()
+        {
+            var lastAlive = SessionHeartbeat.ReadLast();
+
+            List<PlaySession> open;
+            try
+            {
+                open = SessionRepository.GetAllActive();
+            }
+            catch (DatabaseException ex)
+            {
+                SessionHeartbeat.Start();
+                await Dialogs.Current.ErrorAsync("Не вдалося завершити сесії попереднього запуску", ex.Message, ex);
+                return;
+            }
+
+            var ended = new List<PlaySession>();
+            var byHand = new List<PlaySession>();
+            foreach (var session in open)
+            {
+                if (lastAlive is { } at && at > session.StartTime && at - session.StartTime <= PlaySession.MaxDuration)
+                {
+                    try
+                    {
+                        SessionRepository.EndAt(session.PlaySessionId, at);
+                        ended.Add(session);
+                        continue;
+                    }
+                    catch (DatabaseException)
+                    {
+                        // Left to the player below
+                    }
+                }
+                byHand.Add(session);
+            }
+            SessionHeartbeat.Start();
+            if (open.Count == 0) return;
+
+            static string ListOf(IEnumerable<PlaySession> sessions) =>
+                string.Join("\n", sessions.Select(s => $"• {s.GameTitle} (з {s.StartTime:dd.MM HH:mm})"));
+
+            if (ended.Count > 0)
+                await Dialogs.Current.AlertAsync("Сесії попереднього запуску завершено",
+                    "Минулого разу застосунок закрився, не завершивши сесії. " +
+                    $"Їх завершено моментом, коли він востаннє працював ({lastAlive:dd.MM HH:mm}):\n{ListOf(ended)}");
+
+            if (byHand.Count > 0)
+            {
+                await Dialogs.Current.AlertAsync("Вкажіть завершення сесій",
+                    $"Минулого разу застосунок закрився, не завершивши сесії, і невідомо, коли їх завершено:\n{ListOf(byHand)}\n\n" +
+                    "Вкажіть фактичний час завершення кожної.");
+                foreach (var session in byHand)
+                    await Dialogs.Current.ShowSessionEditorAsync(session, session.GameId, askForEnd: true);
             }
 
             CurrentPage.OnNavigatedTo();
@@ -215,6 +285,35 @@ namespace Game_Catalog.ViewModels
             foreach (var item in NavItems)
                 item.IsActive = ReferenceEquals(item.Page, page);
             SettingsItem.IsActive = ReferenceEquals(SettingsItem.Page, page);
+        }
+
+        /// <summary> The launched game was found running: offers to mark it as being played, then refreshes its page. </summary>
+        private static async Task OfferPlayingAfterLaunchAsync(int gameId)
+        {
+            await GameStatusRules.OfferPlayingAsync(gameId);
+            GameTracker.NotifyChanged(gameId);
+        }
+
+        /// <summary> A game launched from the application was not found running in time: offers to time it by hand. </summary>
+        private static async Task OfferManualSessionAsync(int gameId)
+        {
+            string title;
+            try
+            {
+                title = GameRepository.GetById(gameId)?.GameTitle ?? string.Empty;
+            }
+            catch (DatabaseException)
+            {
+                title = string.Empty;
+            }
+
+            var message = $"Не вдалося виявити запущену гру «{title}», тому сесію не розпочато. Почати сесію вручну?";
+            if (!OperatingSystem.IsWindows())
+                message += "\n\nНа Linux автовідстеження працює в тестовому режимі: ігри, запущені через Proton, можуть не визначатися.";
+
+            if (await Dialogs.Current.ConfirmAsync("Гру не виявлено", message, "Почати сесію")
+                && await ManualSession.StartAsync(gameId))
+                GameTracker.NotifyChanged(gameId);
         }
 
         /// <summary> Navigates to the game details page. "Back" returns to the page the user came from. </summary>

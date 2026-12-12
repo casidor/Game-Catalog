@@ -14,26 +14,54 @@ namespace Game_Catalog.Services
     public static class GameStatusRules
     {
         /// <summary>
-        /// After a session of the game begins (play, timer or a session entered by hand), offers to mark
-        /// the game as being played, unless it already is. The status is the player's own judgement:
-        /// a completed game may be replayed, a planned one may only be tried, so nothing changes without asking.
+        /// Asks whether to mark the game as being played, unless it already is. Writes nothing.
+        /// Returns true to change the status, false to keep it (also when no question was needed)
+        /// and null when the question was closed without an answer. Throws <see cref="DatabaseException"/>.
         /// </summary>
-        public static async Task OfferPlayingAsync(int gameId)
+        public static async Task<bool?> AskPlayingAsync(int gameId)
+        {
+            if (GameRepository.GetById(gameId) is not { } game || game.GameStatus == GameStatus.Playing)
+                return false;
+
+            return await Dialogs.Current.ChooseAsync("Статус гри",
+                $"Гра «{game.GameTitle}» має статус «{StatusText(game.GameStatus)}». Змінити на «Граю»?",
+                "Змінити", "Залишити");
+        }
+
+        /// <summary> Marks the game as being played; a failure is only reported. </summary>
+        public static async Task SetPlayingAsync(int gameId)
         {
             try
             {
-                if (GameRepository.GetById(gameId) is not { } game || game.GameStatus == GameStatus.Playing)
-                    return;
-
-                if (await Dialogs.Current.ConfirmAsync("Статус гри",
-                        $"Гра «{game.GameTitle}» має статус «{StatusText(game.GameStatus)}». Змінити на «Граю»?",
-                        "Змінити", "Залишити"))
-                    GameRepository.SetStatus(gameId, GameStatus.Playing);
+                GameRepository.SetStatus(gameId, GameStatus.Playing);
             }
             catch (DatabaseException ex)
             {
                 await Dialogs.Current.ErrorAsync("Не вдалося змінити статус гри", string.Empty, ex);
             }
+        }
+
+        /// <summary>
+        /// After a session of the game has begun (play or a session entered by hand), offers to mark
+        /// the game as being played. The session already exists, so closing the question keeps the status.
+        /// The status is the player's own judgement: a completed game may be replayed, a planned one
+        /// may only be tried, so nothing changes without asking.
+        /// </summary>
+        public static async Task OfferPlayingAsync(int gameId)
+        {
+            bool? change;
+            try
+            {
+                change = await AskPlayingAsync(gameId);
+            }
+            catch (DatabaseException ex)
+            {
+                await Dialogs.Current.ErrorAsync("Не вдалося змінити статус гри", string.Empty, ex);
+                return;
+            }
+
+            if (change == true)
+                await SetPlayingAsync(gameId);
         }
 
         /// <summary> After the game is marked as abandoned, offers to cancel its active goals, if it has any. </summary>

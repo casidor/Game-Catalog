@@ -44,7 +44,7 @@
 					<HyperlinkButton Grid.Column="1" Padding="0" Margin="12,0,0,0"
 									 VerticalAlignment="Center"
 									 NavigateUri="{Binding SteamClientUri}"
-									 ToolTip.Tip="Відкрити гру в клієнті Steam"
+									 ToolTip.Tip="{Binding SteamBadgeTip}"
 									 IsVisible="{Binding IsInSteam}">
 						<Border Padding="10,4" CornerRadius="12"
 								Background="{DynamicResource CardBackground}"
@@ -101,11 +101,17 @@
 							<Button Classes="accent" Height="40"
 									HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
 									Content="▶ Грати" Command="{Binding PlayCommand}"
+									ToolTip.Tip="{Binding PlayTip}"
 									IsVisible="{Binding ShowPlay}"/>
 							<Button Classes="accent" Height="40"
 									HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
 									Content="▶ Почати сесію" Command="{Binding StartSessionCommand}"
 									IsVisible="{Binding ShowStartSession}"/>
+							<Button Height="40"
+									HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+									Content="Запускається… · Скасувати" Command="{Binding CancelLaunchCommand}"
+									ToolTip.Tip="Сесія почнеться, щойно гру буде виявлено"
+									IsVisible="{Binding IsLaunching}"/>
 							<Border Height="40" CornerRadius="4"
 									Background="{DynamicResource CardBackground}"
 									IsVisible="{Binding ShowUnreleased}">

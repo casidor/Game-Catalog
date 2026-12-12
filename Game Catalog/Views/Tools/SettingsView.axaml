@@ -22,6 +22,15 @@
 			<Setter Property="Height" Value="1"/>
 			<Setter Property="Background" Value="{DynamicResource SidebarBorder}"/>
 		</Style>
+		<!-- A row of the installed Steam games: the whole row is a flat button -->
+		<Style Selector="Button.installedRow">
+			<Setter Property="Background" Value="Transparent"/>
+			<Setter Property="BorderThickness" Value="0"/>
+			<Setter Property="Padding" Value="6,4"/>
+			<Setter Property="HorizontalAlignment" Value="Stretch"/>
+			<Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+			<Setter Property="Cursor" Value="Hand"/>
+		</Style>
 		<Style Selector="TextBlock.cardTitle">
 			<Setter Property="FontSize" Value="16"/>
 			<Setter Property="FontWeight" Value="SemiBold"/>
@@ -223,6 +232,40 @@
 							<Button Grid.Column="1" Content="Перевірити з'єднання"
 									Command="{Binding Integrations.CheckSteamCommand}"/>
 						</Grid>
+
+						<!-- The Steam client on this computer needs no key, so it stands apart from the profile -->
+						<Border Margin="0,8,0,0" Padding="0,12,0,0"
+								BorderBrush="{DynamicResource SidebarBorder}" BorderThickness="0,1,0,0">
+							<StackPanel Spacing="8">
+								<TextBlock Text="На цьому комп'ютері" FontWeight="SemiBold"/>
+								<TextBlock Text="{Binding Integrations.LocalSteamText}" TextWrapping="Wrap"/>
+								<Expander Header="{Binding Integrations.InstalledHeader}" HorizontalAlignment="Stretch"
+										  IsVisible="{Binding Integrations.HasLocalSteamGames}">
+									<ScrollViewer MaxHeight="240">
+										<ItemsControl ItemsSource="{Binding Integrations.LocalSteamGames}">
+											<ItemsControl.ItemTemplate>
+												<DataTemplate x:DataType="vm:InstalledSteamRow">
+													<Button Classes="installedRow"
+															Command="{Binding $parent[ItemsControl].((vm:SettingsViewModel)DataContext).Integrations.OpenInstalledGameCommand}"
+															CommandParameter="{Binding}"
+															ToolTip.Tip="{Binding Tip}">
+														<Grid ColumnDefinitions="*,Auto,Auto">
+															<TextBlock Grid.Column="0" Text="{Binding Game.Name}"
+																	   TextTrimming="CharacterEllipsis"/>
+															<TextBlock Grid.Column="1" Margin="12,0,0,0" FontSize="12" Opacity="0.6"
+																	   VerticalAlignment="Center"
+																	   Text="не в бібліотеці" IsVisible="{Binding !IsInLibrary}"/>
+															<TextBlock Grid.Column="2" Margin="12,0,0,0" Opacity="0.6"
+																	   Text="{Binding SizeText, TargetNullValue={StaticResource NoValue}}"/>
+														</Grid>
+													</Button>
+												</DataTemplate>
+											</ItemsControl.ItemTemplate>
+										</ItemsControl>
+									</ScrollViewer>
+								</Expander>
+							</StackPanel>
+						</Border>
 					</StackPanel>
 				</Border>
 			</StackPanel>

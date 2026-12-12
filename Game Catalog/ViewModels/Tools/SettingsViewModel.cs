@@ -42,9 +42,26 @@ namespace Game_Catalog.ViewModels
         [ObservableProperty]
         private ScaleOption _selectedScale = new(UiScale.Current);
 
+        /// <summary> Raised with the id of a game chosen on a tab, to open its details; "Back" returns here. </summary>
+        public event System.Action<int>? GameSelected;
+
         public SettingsViewModel()
         {
+            Integrations.GameSelected += gameId => GameSelected?.Invoke(gameId);
             UiScale.Changed += () => SelectedScale = new ScaleOption(UiScale.Current);
+        }
+
+        /// <summary> The local Steam changes outside the application, so it is read each time the tab is shown. </summary>
+        public override void OnNavigatedTo()
+        {
+            if (IsIntegrationsTab)
+                _ = Integrations.LoadLocalSteamAsync();
+        }
+
+        partial void OnSelectedTabIndexChanged(int value)
+        {
+            if (IsIntegrationsTab)
+                _ = Integrations.LoadLocalSteamAsync();
         }
 
         partial void OnSelectedScaleChanged(ScaleOption value)

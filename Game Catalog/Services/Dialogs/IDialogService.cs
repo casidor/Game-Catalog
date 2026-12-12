@@ -11,6 +11,12 @@ public interface IDialogService
     Task<bool> ConfirmAsync(string title, string message,
         string confirmText, string cancelText = "Скасувати");
 
+    /// <summary>
+    /// Shows a two-button dialog where closing the window is a third answer:
+    /// true for the first button, false for the second, null if closed by the window button or Escape.
+    /// </summary>
+    Task<bool?> ChooseAsync(string title, string message, string confirmText, string declineText);
+
     /// <summary> Shows a single-button informational dialog. </summary>
     Task AlertAsync(string title, string message);
 
@@ -66,6 +72,12 @@ public interface IDialogService
     /// Returns the saved game, or null if cancelled.
     /// </summary>
     Task<Game?> ShowSteamGameEditorAsync(SteamOwnedGame steam, GameStatus status);
+
+    /// <summary>
+    /// Shows the editor for adding a game installed by the local Steam client, with its Steam link, folder and size.
+    /// Returns the saved game, or null if cancelled.
+    /// </summary>
+    Task<Game?> ShowLocalSteamGameEditorAsync(uint appId, LocalSteamGame installed);
 
     /// <summary> Shows the editor for a new DLC of the given game. Returns the saved DLC, or null if cancelled. </summary>
     Task<Game?> ShowNewDlcEditorAsync(Game parent);

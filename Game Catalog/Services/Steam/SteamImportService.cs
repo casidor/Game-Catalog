@@ -37,10 +37,11 @@ namespace Game_Catalog.Services
 
     /// <summary>
     /// Totals of a finished import and the reason for each skipped game.
-    /// NotDone counts the games left when the import was stopped.
+    /// NotDone counts the games left when the import was stopped; FoldersSet counts the games that got
+    /// their install folder from the Steam client on this computer.
     /// </summary>
     public sealed record SteamImportSummary(int Imported, int Linked, int NotDone, IReadOnlyList<string> Skipped,
-        IReadOnlyList<string> WithoutImages);
+        IReadOnlyList<string> WithoutImages, int FoldersSet, bool SteamClientFound);
 
     /// <summary>
     /// Import of the Steam library: matches its games with the catalog and IGDB,
@@ -117,6 +118,10 @@ namespace Game_Catalog.Services
             var platform = CurrentPlatformName();
             var done = 0;
 
+            // Games installed by the local Steam get their folder; a game without a folder keeps none
+            var local = await Task.Run(LocalSteam.Read);
+            var foldersSet = 0;
+
             foreach (var candidate in chosen)
             {
                 if (ct.IsCancellationRequested) break;
@@ -129,6 +134,8 @@ namespace Game_Catalog.Services
                         case SteamImportKind.LinkExisting:
                             SteamRepository.LinkGame(candidate.ExistingGameId!.Value, candidate.Game.AppId.ToString(),
                                 SteamService.StorePageUrl(candidate.Game.AppId), candidate.Game.PlaytimeMinutes);
+                            if (LocalSteam.FillInstallFolder(local, candidate.ExistingGameId.Value, candidate.Game.AppId) != null)
+                                foldersSet++;
                             linked++;
                             break;
 
@@ -138,8 +145,11 @@ namespace Game_Catalog.Services
 
                         case SteamImportKind.New:
                             usedIgdbIds[candidate.Match!.IgdbId] = name;
-                            if (!await ImportNewAsync(candidate, platform))
+                            var (gameId, imagesSaved) = await ImportNewAsync(candidate, platform);
+                            if (!imagesSaved)
                                 withoutImages.Add(name);
+                            if (LocalSteam.FillInstallFolder(local, gameId, candidate.Game.AppId) != null)
+                                foldersSet++;
                             imported++;
                             break;
                     }
@@ -151,7 +161,8 @@ namespace Game_Catalog.Services
 
                 progress?.Report(++done);
             }
-            return new SteamImportSummary(imported, linked, chosen.Count - done, skipped, withoutImages);
+            return new SteamImportSummary(imported, linked, chosen.Count - done, skipped, withoutImages,
+                foldersSet, local.ClientFound);
         }
 
         /// <summary>
@@ -169,9 +180,9 @@ namespace Game_Catalog.Services
 
         /// <summary>
         /// Loads the IGDB metadata, writes the game and then its images.
-        /// Returns false when the game was saved but some of its images were not.
+        /// Returns the id of the new game and false when the game was saved but some of its images were not.
         /// </summary>
-        private static async Task<bool> ImportNewAsync(SteamImportCandidate candidate, string platform)
+        private static async Task<(int GameId, bool ImagesSaved)> ImportNewAsync(SteamImportCandidate candidate, string platform)
         {
             var steam = candidate.Game;
             var data = await IgdbService.GetGameAsync(candidate.Match!.IgdbId);
@@ -200,7 +211,7 @@ namespace Game_Catalog.Services
                 IgdbPageUrl = data.Url
             });
 
-            return await SaveImagesAsync(gameId, data, steam);
+            return (gameId, await SaveImagesAsync(gameId, data, steam));
         }
 
         /// <summary>

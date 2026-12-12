@@ -19,6 +19,13 @@
             <Thickness x:Key="ComboBoxPadding">12,6,0,6</Thickness>
             <!-- Shown wherever a field has no value: use as TargetNullValue in bindings -->
             <x:String x:Key="NoValue">—</x:String>
+            <!-- Placeholders of empty date and time pickers; the Fluent theme has them only in English -->
+            <x:String x:Key="StringTimePickerHourText">год</x:String>
+            <x:String x:Key="StringTimePickerMinuteText">хв</x:String>
+            <x:String x:Key="StringTimePickerSecondText">с</x:String>
+            <x:String x:Key="StringDatePickerDayText">день</x:String>
+            <x:String x:Key="StringDatePickerMonthText">місяць</x:String>
+            <x:String x:Key="StringDatePickerYearText">рік</x:String>
             <!-- Tables work with whole rows: the focus frame of a single cell is hidden -->
             <SolidColorBrush x:Key="DataGridCurrencyVisualPrimaryBrush" Color="Transparent"/>
             <SolidColorBrush x:Key="DataGridCellFocusVisualPrimaryBrush" Color="Transparent"/>
@@ -180,6 +187,8 @@
         <Style Selector="CalendarDatePicker">
             <Setter Property="v:DatePickerBehavior.OpenOnClick" Value="True"/>
             <Setter Property="Cursor" Value="Hand"/>
+            <!-- Without it the theme shows the English pattern "<dd.MM.yyyy>" in an empty field -->
+            <Setter Property="PlaceholderText" Value="дд.мм.рррр"/>
         </Style>
         <!-- The text box inside only shows the date: presses and the pointer go to the picker under it -->
         <Style Selector="CalendarDatePicker /template/ TextBox#PART_TextBox">

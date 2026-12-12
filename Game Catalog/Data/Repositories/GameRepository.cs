@@ -204,6 +204,28 @@ namespace Game_Catalog.Data.Repositories
             });
 
         /// <summary>
+        /// Sets the install folder and its size when the game has no folder yet; a missing size keeps the old one.
+        /// The game is left as it is without an error when it may not have a folder (a DLC or an unreleased game)
+        /// or another game already uses the folder. Returns true if the game was changed.
+        /// </summary>
+        public static bool SetInstallIfEmpty(int gameId, string installPath, double? sizeGb) =>
+            Db.Run("Не вдалося вказати теку встановлення", () =>
+            {
+                using var connection = Db.Open();
+                return connection.Execute(@"
+                    UPDATE Game
+                    SET install_path = @installPath,
+                        size_gb      = COALESCE(@sizeGb, size_gb)
+                    WHERE game_id = @gameId
+                      AND install_path IS NULL
+                      AND parent_game_id IS NULL
+                      AND (release_year IS NULL
+                           OR release_year <= CAST(strftime('%Y', 'now', 'localtime') AS INTEGER))
+                      AND NOT EXISTS (SELECT 1 FROM Game other WHERE other.install_path = @installPath)",
+                    new { gameId, installPath, sizeGb }) > 0;
+            });
+
+        /// <summary>
         /// Returns the DLC of the game, oldest first, then by title; DLC without a year go last.
         /// DLC have no genres, platforms or tags of their own, so links are not loaded.
         /// </summary>

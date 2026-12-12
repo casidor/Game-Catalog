@@ -37,6 +37,16 @@ public sealed class DialogService : IDialogService
     }
 
     /// <inheritdoc/>
+    public async Task<bool?> ChooseAsync(string title, string message, string confirmText, string declineText)
+    {
+        if (Owner is not { } owner) return null;
+
+        var vm = new ConfirmationViewModel(title, message, confirmText, declineText) { EscapeDismisses = true };
+        await new ConfirmationWindow { DataContext = vm }.ShowDialog(owner);
+        return vm.Choice;
+    }
+
+    /// <inheritdoc/>
     public async Task AlertAsync(string title, string message)
     {
         if (Owner is not { } owner) return;
@@ -274,6 +284,16 @@ public sealed class DialogService : IDialogService
         if (Owner is not { } owner) return null;
 
         var vm = AddGameViewModel.ForSteamGame(steam, status);
+        await new AddGameWindow { DataContext = vm }.ShowDialog(owner);
+        return vm.SavedGame;
+    }
+
+    /// <inheritdoc/>
+    public async Task<Game?> ShowLocalSteamGameEditorAsync(uint appId, LocalSteamGame installed)
+    {
+        if (Owner is not { } owner) return null;
+
+        var vm = AddGameViewModel.ForLocalSteamGame(appId, installed);
         await new AddGameWindow { DataContext = vm }.ShowDialog(owner);
         return vm.SavedGame;
     }
