@@ -91,6 +91,11 @@ namespace Game_Catalog.ViewModels
             StatisticsPage.GameSelected += gameId => OpenGame(gameId, StatisticsPage);
             StatisticsPage.StudioSelected += studioId => OpenStudio(studioId, StatisticsPage);
             SettingsPage.GameSelected += gameId => OpenGame(gameId, SettingsPage);
+
+            // The tracking runs for the whole application, so its questions come from here, wherever the player is
+            GameTracker.SessionStarted += gameId => _ = OfferPlayingAfterLaunchAsync(gameId);
+            GameTracker.LaunchTimedOut += gameId => _ = OfferManualSessionAsync(gameId);
+            GameTracker.Failed += (title, ex) => _ = Dialogs.Current.ErrorAsync(title, ex.Message, ex);
         }
 
         /// <summary> Raised when the application cannot continue and the window must close. </summary>
@@ -216,6 +221,35 @@ namespace Game_Catalog.ViewModels
             foreach (var item in NavItems)
                 item.IsActive = ReferenceEquals(item.Page, page);
             SettingsItem.IsActive = ReferenceEquals(SettingsItem.Page, page);
+        }
+
+        /// <summary> The launched game was found running: offers to mark it as being played, then refreshes its page. </summary>
+        private static async Task OfferPlayingAfterLaunchAsync(int gameId)
+        {
+            await GameStatusRules.OfferPlayingAsync(gameId);
+            GameTracker.NotifyChanged(gameId);
+        }
+
+        /// <summary> A game launched from the application was not found running in time: offers to time it by hand. </summary>
+        private static async Task OfferManualSessionAsync(int gameId)
+        {
+            string title;
+            try
+            {
+                title = GameRepository.GetById(gameId)?.GameTitle ?? string.Empty;
+            }
+            catch (DatabaseException)
+            {
+                title = string.Empty;
+            }
+
+            var message = $"Не вдалося виявити запущену гру «{title}», тому сесію не розпочато. Почати сесію вручну?";
+            if (!OperatingSystem.IsWindows())
+                message += "\n\nНа Linux автовідстеження працює в тестовому режимі: ігри, запущені через Proton, можуть не визначатися.";
+
+            if (await Dialogs.Current.ConfirmAsync("Гру не виявлено", message, "Почати сесію")
+                && await ManualSession.StartAsync(gameId))
+                GameTracker.NotifyChanged(gameId);
         }
 
         /// <summary> Navigates to the game details page. "Back" returns to the page the user came from. </summary>

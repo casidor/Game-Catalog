@@ -108,12 +108,15 @@ namespace Game_Catalog.ViewModels
         /// <summary> True while a session of this game is in progress. </summary>
         public bool IsPlaying => ActiveSession != null;
 
-        /// <summary> "Play" is offered when the game has a launch file. </summary>
-        public bool ShowPlay => HasMainAction && !IsPlaying && !Game.IsUnreleased
+        /// <summary> True while the game was launched and its process is being waited for. </summary>
+        public bool IsLaunching => GameTracker.IsLaunching(Game.GameId);
+
+        /// <summary> "Play" is offered when the game is installed in Steam or has a launch file. </summary>
+        public bool ShowPlay => HasMainAction && !IsPlaying && !IsLaunching && !Game.IsUnreleased
             && (IsInstalledInSteam || Game.ExecutablePath.Length > 0);
 
-        /// <summary> Without a launch file the same place offers to start a session by hand. </summary>
-        public bool ShowStartSession => HasMainAction && !IsPlaying && !Game.IsUnreleased
+        /// <summary> Otherwise the same place offers to start a session by hand. </summary>
+        public bool ShowStartSession => HasMainAction && !IsPlaying && !IsLaunching && !Game.IsUnreleased
             && !IsInstalledInSteam && Game.ExecutablePath.Length == 0;
 
         /// <summary> Tells how "Play" starts the game: Steam goes first, the launch file is the fallback. </summary>
@@ -168,6 +171,17 @@ namespace Game_Catalog.ViewModels
             Sessions.SessionsChanged += () => _ = ReloadAsync();
 
             _ticker.Tick += (_, _) => OnPropertyChanged(nameof(ElapsedText));
+            GameTracker.Changed += OnTrackerChanged;
+        }
+
+        /// <summary> The tracking of this game changed: the launch state, the running session and the play time. </summary>
+        private void OnTrackerChanged(int gameId)
+        {
+            if (gameId != Game.GameId) return;
+            OnPropertyChanged(nameof(IsLaunching));
+            OnPropertyChanged(nameof(ShowPlay));
+            OnPropertyChanged(nameof(ShowStartSession));
+            _ = AfterSessionChangeAsync();
         }
 
         /// <summary> Loads the running session when the page is shown. </summary>
@@ -310,7 +324,11 @@ namespace Game_Catalog.ViewModels
         }
 
         /// <summary> Stops the timer when the page is left. </summary>
-        public void Dispose() => _ticker.Stop();
+        public void Dispose()
+        {
+            _ticker.Stop();
+            GameTracker.Changed -= OnTrackerChanged;
+        }
 
         partial void OnActiveSessionChanged(PlaySession? value)
         {
@@ -380,8 +398,8 @@ namespace Game_Catalog.ViewModels
         }
 
         /// <summary>
-        /// Launches the game and starts a session; the session is the fallback timer until automatic tracking exists.
-        /// A session is created only if the game has actually started.
+        /// Launches the game through Steam or by its launch file and waits for it to appear: the session opens
+        /// only once the game is found running. Steam goes first, the launch file is the fallback.
         /// </summary>
         [RelayCommand]
         private async Task PlayAsync()
@@ -390,7 +408,9 @@ namespace Game_Catalog.ViewModels
             {
                 var steam = LocalSteam.RunGame(appId);
                 if (steam.Result == LaunchResult.Started)
-                    await BeginSessionAsync("Гру запущено, але сесію не розпочато");
+                    GameTracker.Launch(Game.GameId,
+                        Game.InstallPath.Length > 0 ? Game.InstallPath : SteamInstall.InstallPath,
+                        GameTracker.SteamLaunchTimeout);
                 else
                     await Dialogs.Current.ErrorAsync("Не вдалося запустити гру через Steam", string.Empty, steam.Error!);
                 return;
@@ -405,8 +425,10 @@ namespace Game_Catalog.ViewModels
             switch (outcome.Result)
             {
                 case LaunchResult.Started:
-                    // The game is already running and cannot be taken back, so a failure here is only reported.
-                    await BeginSessionAsync("Гру запущено, але сесію не розпочато");
+                    // A launch file may lie outside the install folder; without a folder its own folder is watched
+                    GameTracker.Launch(Game.GameId,
+                        Game.InstallPath.Length > 0 ? Game.InstallPath : Path.GetDirectoryName(path) ?? path,
+                        GameTracker.FileLaunchTimeout);
                     break;
 
                 case LaunchResult.NotFound:
@@ -438,6 +460,10 @@ namespace Game_Catalog.ViewModels
         [RelayCommand]
         private Task StartSessionAsync() => BeginManualSessionAsync();
 
+        /// <summary> Stops waiting for the launched game; no session was opened yet. </summary>
+        [RelayCommand]
+        private void CancelLaunch() => GameTracker.Forget(Game.GameId);
+
         /// <summary>
         /// Ends the running session now. A session that has run longer than allowed cannot end now,
         /// so the editor opens instead to enter its real end.
@@ -446,6 +472,9 @@ namespace Game_Catalog.ViewModels
         private async Task StopSessionAsync()
         {
             if (ActiveSession is not { } session) return;
+
+            // The player ends the session himself, so the tracking must not end it again later
+            GameTracker.Forget(session.GameId);
 
             if (DateTime.Now - session.StartTime > PlaySession.MaxDuration)
             {
@@ -470,23 +499,6 @@ namespace Game_Catalog.ViewModels
         /// <summary> Opens the install folder in the file manager. </summary>
         [RelayCommand]
         private Task OpenInstallFolderAsync() => Dialogs.Current.OpenExistingFolderAsync(Game.InstallPath);
-
-        /// <summary> Opens a session at the current time; the time is taken by the database. </summary>
-        private async Task BeginSessionAsync(string errorTitle)
-        {
-            try
-            {
-                SessionRepository.Start(Game.GameId);
-            }
-            catch (DatabaseException ex)
-            {
-                await ShowErrorAsync(errorTitle, ex);
-                return;
-            }
-
-            await GameStatusRules.OfferPlayingAsync(Game.GameId);
-            await AfterSessionChangeAsync();
-        }
 
         /// <summary> Starts a session by hand (see <see cref="ManualSession.StartAsync"/>) and reloads the page. </summary>
         private async Task BeginManualSessionAsync()

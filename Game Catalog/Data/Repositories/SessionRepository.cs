@@ -183,6 +183,39 @@ namespace Game_Catalog.Data.Repositories
                     SELECT last_insert_rowid();", new { gameId });
             });
 
+        /// <summary> Starts a session found by the process tracking now and returns its id. The time is taken by the database. </summary>
+        public static int StartAuto(int gameId) =>
+            Db.Run("Не вдалося розпочати сесію", () =>
+            {
+                using var connection = Db.Open();
+                return connection.ExecuteScalar<int>(@"
+                    INSERT INTO PlaySession (game_id, start_time, entry_method)
+                    VALUES (@gameId, strftime('%Y-%m-%d %H:%M:%S', 'now', 'localtime'), 'Auto');
+                    SELECT last_insert_rowid();", new { gameId });
+            });
+
+        /// <summary>
+        /// Ends the open session at the given time, the last moment its game was seen running.
+        /// A session that would not last even a second is deleted instead: the game only flashed.
+        /// Does nothing if the session has already ended.
+        /// </summary>
+        public static void EndAt(int playSessionId, DateTime endTime) =>
+            Db.InTransaction("Не вдалося завершити сесію", (connection, tx) =>
+            {
+                var end = endTime.ToString(DateFormat, CultureInfo.InvariantCulture);
+                var ended = connection.Execute(@"
+                    UPDATE PlaySession
+                    SET end_time = @end
+                    WHERE play_session_id = @playSessionId AND end_time IS NULL AND @end > start_time",
+                    new { playSessionId, end }, tx);
+
+                if (ended == 0)
+                    connection.Execute(@"
+                        DELETE FROM PlaySession
+                        WHERE play_session_id = @playSessionId AND end_time IS NULL",
+                        new { playSessionId }, tx);
+            });
+
         /// <summary> Ends the open session now. Does nothing if it has already ended. </summary>
         public static void Stop(int playSessionId) =>
             Db.Run("Не вдалося завершити сесію", () =>
