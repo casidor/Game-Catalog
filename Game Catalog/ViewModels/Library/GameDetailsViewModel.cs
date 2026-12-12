@@ -365,7 +365,7 @@ namespace Game_Catalog.ViewModels
                     if (await Dialogs.Current.ConfirmAsync("Гра не запуститься на цій системі",
                             "Файл запуску є програмою Windows. Почати сесію без запуску гри?",
                             "Почати сесію"))
-                        await BeginSessionAsync("Не вдалося розпочати сесію");
+                        await BeginManualSessionAsync();
                     break;
 
                 case LaunchResult.Failed:
@@ -381,7 +381,7 @@ namespace Game_Catalog.ViewModels
 
         /// <summary> Starts a session by hand for a game that is not launched from the application. </summary>
         [RelayCommand]
-        private Task StartSessionAsync() => BeginSessionAsync("Не вдалося розпочати сесію");
+        private Task StartSessionAsync() => BeginManualSessionAsync();
 
         /// <summary>
         /// Ends the running session now. A session that has run longer than allowed cannot end now,
@@ -430,6 +430,41 @@ namespace Game_Catalog.ViewModels
             }
 
             await GameStatusRules.OfferPlayingAsync(Game.GameId);
+            await AfterSessionChangeAsync();
+        }
+
+        /// <summary>
+        /// Starts a session by hand: asks about the status first, so the time of the question is not counted.
+        /// Closing the question cancels the start; the status changes only once the session has started.
+        /// </summary>
+        private async Task BeginManualSessionAsync()
+        {
+            const string errorTitle = "Не вдалося розпочати сесію";
+
+            bool? changeStatus;
+            try
+            {
+                changeStatus = await GameStatusRules.AskPlayingAsync(Game.GameId);
+            }
+            catch (DatabaseException ex)
+            {
+                await ShowErrorAsync(errorTitle, ex);
+                return;
+            }
+            if (changeStatus == null) return;
+
+            try
+            {
+                SessionRepository.Start(Game.GameId);
+            }
+            catch (DatabaseException ex)
+            {
+                await ShowErrorAsync(errorTitle, ex);
+                return;
+            }
+
+            if (changeStatus == true)
+                await GameStatusRules.SetPlayingAsync(Game.GameId);
             await AfterSessionChangeAsync();
         }
 

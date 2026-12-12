@@ -21,7 +21,16 @@ namespace Game_Catalog.ViewModels
         public string CancelText { get; }
 
         /// <summary>Indicates whether the user confirmed the dialog.</summary>
-        public bool Confirmed { get; private set; }
+        public bool Confirmed => Choice == true;
+
+        /// <summary>
+        /// The button the user pressed: true for confirm, false for cancel,
+        /// null if the window was closed without an answer (the window button or Escape in a choice).
+        /// </summary>
+        public bool? Choice { get; private set; }
+
+        /// <summary> When true, Escape closes the dialog without an answer instead of pressing the cancel button. </summary>
+        public bool EscapeDismisses { get; init; }
 
         /// <summary>
         /// When true, hides the cancel button and renders the dialog as a single-button alert.
@@ -57,9 +66,9 @@ namespace Game_Catalog.ViewModels
         }
 
         [RelayCommand]
-        private void Confirm() { Confirmed = true; CloseRequested?.Invoke(); }
+        private void Confirm() { Choice = true; CloseRequested?.Invoke(); }
 
         [RelayCommand]
-        private void Cancel() { Confirmed = false; CloseRequested?.Invoke(); }
+        private void Cancel() { Choice = false; CloseRequested?.Invoke(); }
     }
 }

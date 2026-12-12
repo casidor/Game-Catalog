@@ -31,7 +31,13 @@ public partial class ConfirmationWindow : Window
     protected override void OnKeyDown(KeyEventArgs e)
     {
         if (DataContext is not ConfirmationViewModel vm) return;
-        if (e.Key == Key.Escape && !vm.IsAlert) { vm.CancelCommand.Execute(null); e.Handled = true; }
+        if (e.Key == Key.Escape && !vm.IsAlert)
+        {
+            // In a choice the second button is an answer too, so Escape only closes the window
+            if (vm.EscapeDismisses) Close();
+            else vm.CancelCommand.Execute(null);
+            e.Handled = true;
+        }
         if (e.Key == Key.Enter) { vm.ConfirmCommand.Execute(null); e.Handled = true; }
         base.OnKeyDown(e);
     }

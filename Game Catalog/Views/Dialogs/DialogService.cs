@@ -37,6 +37,16 @@ public sealed class DialogService : IDialogService
     }
 
     /// <inheritdoc/>
+    public async Task<bool?> ChooseAsync(string title, string message, string confirmText, string declineText)
+    {
+        if (Owner is not { } owner) return null;
+
+        var vm = new ConfirmationViewModel(title, message, confirmText, declineText) { EscapeDismisses = true };
+        await new ConfirmationWindow { DataContext = vm }.ShowDialog(owner);
+        return vm.Choice;
+    }
+
+    /// <inheritdoc/>
     public async Task AlertAsync(string title, string message)
     {
         if (Owner is not { } owner) return;

@@ -11,6 +11,12 @@ public interface IDialogService
     Task<bool> ConfirmAsync(string title, string message,
         string confirmText, string cancelText = "Скасувати");
 
+    /// <summary>
+    /// Shows a two-button dialog where closing the window is a third answer:
+    /// true for the first button, false for the second, null if closed by the window button or Escape.
+    /// </summary>
+    Task<bool?> ChooseAsync(string title, string message, string confirmText, string declineText);
+
     /// <summary> Shows a single-button informational dialog. </summary>
     Task AlertAsync(string title, string message);
 
