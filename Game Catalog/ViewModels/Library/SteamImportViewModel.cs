@@ -204,7 +204,10 @@ namespace Game_Catalog.ViewModels
             };
             if (summary.Skipped.Count > 0) parts.Add($"пропущено: {summary.Skipped.Count}");
             if (summary.NotDone > 0) parts.Add($"не імпортовано після зупинки: {summary.NotDone}");
+            if (summary.FoldersSet > 0) parts.Add($"теку встановлення вказано: {summary.FoldersSet}");
             SummaryText = string.Join(", ", parts) + ".";
+            if (!summary.SteamClientFound)
+                SummaryText += " Клієнт Steam на цьому комп'ютері не знайдено, тому теки встановлення не вказано.";
 
             SummaryDetails.Clear();
             foreach (var line in summary.Skipped)

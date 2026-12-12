@@ -99,8 +99,11 @@ namespace Game_Catalog.Services
                     bytes = new FileInfo(executablePath!).Length;
                 }
 
-                return bytes is { } b ? Math.Round(b / BytesInGb, 2) : (double?)null;
+                return bytes is { } b ? ToGb(b) : (double?)null;
             }, token);
+
+        /// <summary> Converts a number of bytes to GB rounded to hundredths, as sizes are stored. </summary>
+        public static double ToGb(double bytes) => Math.Round(bytes / BytesInGb, 2);
 
         /// <summary> True if the file is a Windows program and this OS is not Windows. </summary>
         public static bool IsWrongPlatform(string executablePath) =>

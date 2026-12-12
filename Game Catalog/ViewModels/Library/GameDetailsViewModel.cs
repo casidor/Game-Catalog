@@ -6,6 +6,7 @@ using Game_Catalog.Data.Repositories;
 using Game_Catalog.Models;
 using Game_Catalog.Services;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -223,10 +224,17 @@ namespace Game_Catalog.ViewModels
             LoadSteamLink();
             Achievements.Reload(SteamLink?.LastSyncedAt);
 
+            var notes = new List<string>();
+            if (result.InstallPath != null)
+            {
+                await ReloadAsync();
+                notes.Add($"Теку встановлення взято зі Steam:\n{result.InstallPath}");
+            }
             if (result.FailedIcons > 0)
-                await Dialogs.Current.AlertAsync("Синхронізацію зі Steam завершено",
-                    $"Не вдалося завантажити іконок досягнень: {result.FailedIcons}. " +
+                notes.Add($"Не вдалося завантажити іконок досягнень: {result.FailedIcons}. " +
                     "Їх буде завантажено під час наступної синхронізації.");
+            if (notes.Count > 0)
+                await Dialogs.Current.AlertAsync("Синхронізацію зі Steam завершено", string.Join("\n\n", notes));
         }
 
         /// <summary> Reads the Steam record of the game. A failure only hides the Steam play time. </summary>

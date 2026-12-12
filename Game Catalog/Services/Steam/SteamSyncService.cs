@@ -12,7 +12,8 @@ namespace Game_Catalog.Services
     /// <summary> Result of syncing a game with Steam. </summary>
     /// <param name="Achievements"> Number of achievements the game has in Steam. </param>
     /// <param name="FailedIcons"> Number of icons that could not be downloaded; they are tried again on the next sync. </param>
-    public sealed record SteamSyncResult(int Achievements, int FailedIcons);
+    /// <param name="InstallPath"> Install folder taken from the local Steam, or null when the game kept its folder. </param>
+    public sealed record SteamSyncResult(int Achievements, int FailedIcons, string? InstallPath);
 
     /// <summary>
     /// Syncs one game with Steam: the play time and the achievements are taken together and written
@@ -79,7 +80,11 @@ namespace Game_Catalog.Services
                 .ToList();
 
             SteamRepository.SaveSync(gameId, minutes, rows);
-            return new SteamSyncResult(rows.Count, failed);
+
+            // A game installed after it was imported gets its folder now; the sync itself does not depend on it
+            var local = await Task.Run(LocalSteam.Read);
+            var installPath = LocalSteam.FillInstallFolder(local, gameId, appId);
+            return new SteamSyncResult(rows.Count, failed, installPath);
         }
     }
 }
