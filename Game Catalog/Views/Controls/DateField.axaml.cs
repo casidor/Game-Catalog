@@ -19,7 +19,7 @@ public partial class DateField : UserControl
         AvaloniaProperty.Register<DateField, DateTime?>(nameof(DisplayDateStart));
 
     public static readonly StyledProperty<string?> PlaceholderTextProperty =
-        AvaloniaProperty.Register<DateField, string?>(nameof(PlaceholderText));
+        AvaloniaProperty.Register<DateField, string?>(nameof(PlaceholderText), "дд.мм.рррр");
 
     /// <summary> The picked date; null when none is picked. </summary>
     public DateTime? SelectedDate
